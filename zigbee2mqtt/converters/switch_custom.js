@@ -136,6 +136,17 @@ const romasku = {
             access: "ALL",
             entityCategory: "config",
         }),
+    switchIndicator: (name, endpointName) =>
+        binary({
+            name,
+            endpointName,
+            valueOn: ["ON", 1],
+            valueOff: ["OFF", 0],
+            cluster: "genOnOffSwitchCfg",
+            attribute: {ID: 0xff06, type: 0x10},  // Boolean
+            description: "Indicator LED of a button that has no relay (detached): set it from Home Assistant, it is not stored on the switch",
+            access: "ALL",
+        }),
     batteryPercentage: () => {
         const result = numeric({
             name: "battery",
@@ -15338,6 +15349,9 @@ const definitions = [
             romasku.relayIndicator("relay_middle_indicator", "relay_middle"),
             romasku.relayIndicatorMode("relay_right_indicator_mode", "relay_right"),
             romasku.relayIndicator("relay_right_indicator", "relay_right"),
+            romasku.switchIndicator("switch_3_indicator", "switch_3"),
+            romasku.switchIndicator("switch_4_indicator", "switch_4"),
+            romasku.switchIndicator("switch_5_indicator", "switch_5"),
         ],
         meta: { multiEndpoint: true },
         configure: async (device, coordinatorEndpoint, logger) => {

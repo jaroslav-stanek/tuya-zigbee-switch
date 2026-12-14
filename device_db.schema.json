@@ -173,6 +173,11 @@
           "type": "integer",
           "description": "Firmware image type identifier"
         },
+        "switch_indicator": {
+          "type": "string",
+          "enum": ["yes", "no"],
+          "description": "Expose the indicator LED of buttons without relay (attribute 0xff06)"
+        },
         "build": {
           "type": "string",
           "enum": ["yes", "no"],

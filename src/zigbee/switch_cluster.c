@@ -34,17 +34,28 @@ static bool switch_cluster_has_valid_relay(
 
 zigbee_switch_cluster *switch_cluster_by_endpoint[10];
 
+// The LED is free (not driven by a relay) when the switch is detached or has no
+// valid relay. Then it shows indicator_state, which Zigbee2MQTT / Home
+// Assistant can set (attribute 0xff06).
+static bool switch_cluster_led_is_free(const zigbee_switch_cluster *cluster) {
+    return cluster->relay_mode == ZCL_ONOFF_CONFIGURATION_RELAY_MODE_DETACHED ||
+           !switch_cluster_has_valid_relay(cluster);
+}
+
 static void sync_switch_indicator_led(zigbee_switch_cluster *cluster) {
     if (cluster->indicator_led == NULL) {
         return;
     }
 
-    if (cluster->relay_mode != ZCL_ONOFF_CONFIGURATION_RELAY_MODE_DETACHED &&
-        switch_cluster_has_valid_relay(cluster)) {
+    if (!switch_cluster_led_is_free(cluster)) {
         return;
     }
 
-    led_off(cluster->indicator_led);
+    if (cluster->indicator_state) {
+        led_on(cluster->indicator_led);
+    } else {
+        led_off(cluster->indicator_led);
+    }
 }
 
 void update_switch_clusters() {
@@ -70,6 +81,8 @@ static void switch_cluster_flash_indicator(zigbee_switch_cluster *cluster) {
     if (cluster->indicator_led->blink_times_left == 0) {
         // Detached mode: 3 visible flashes, 200 ms on, 150 ms off
         led_blink(cluster->indicator_led, 200, 150, 3);
+        // If Home Assistant keeps the LED on, return to on after the flash
+        cluster->indicator_led->blink_end_on = cluster->indicator_state;
     }
 }
 
@@ -117,11 +130,16 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
                ZCL_DATA_TYPE_UINT8, ATTR_WRITABLE, cluster->level_move_rate);
     SETUP_ATTR(7, ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_BINDING_MODE,
                ZCL_DATA_TYPE_ENUM8, ATTR_WRITABLE, cluster->binded_mode);
+    if (cluster->indicator_led != NULL) {
+        SETUP_ATTR(8, ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_INDICATOR_STATE,
+                   ZCL_DATA_TYPE_BOOLEAN, ATTR_WRITABLE, cluster->indicator_state);
+    }
 
     // Configuration
     endpoint->clusters[endpoint->cluster_count].cluster_id =
         ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG;
-    endpoint->clusters[endpoint->cluster_count].attribute_count = 8;
+    endpoint->clusters[endpoint->cluster_count].attribute_count =
+        cluster->indicator_led != NULL ? 9 : 8;
     endpoint->clusters[endpoint->cluster_count].attributes      = cluster->attr_infos;
     endpoint->clusters[endpoint->cluster_count].is_server       = 1;
     endpoint->cluster_count++;
@@ -457,6 +475,12 @@ void synchronize_multistate_state(zigbee_switch_cluster *cluster) {
 void switch_cluster_on_write_attr(zigbee_switch_cluster *cluster,
                                   uint16_t attribute_id) {
     printf("Index at write attr: %d\r\n", cluster->switch_idx);
+    if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_INDICATOR_STATE) {
+        // Runtime value only: apply to the LED, no NV write
+        cluster->indicator_state = cluster->indicator_state ? 1 : 0;
+        sync_switch_indicator_led(cluster);
+        return;
+    }
     if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_RELAY_INDEX) {
         if (relay_clusters_cnt == 0) {
             cluster->relay_index = 0;

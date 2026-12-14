@@ -14,19 +14,28 @@ void led_on(led_t *led) {
     hal_gpio_write(led->pin, led->on_high);
     led->on = 1;
     led->blink_times_left = 0;
+    led->blink_end_on     = 0;
 }
 
 void led_off(led_t *led) {
     hal_gpio_write(led->pin, !led->on_high);
     led->on = 0;
     led->blink_times_left = 0;
+    led->blink_end_on     = 0;
 }
 
 static void led_blink_handler(void *arg) {
     led_t *led = (led_t *)arg;
 
-    if (led->blink_times_left == 0)
+    if (led->blink_times_left == 0) {
+        if (led->blink_end_on) {
+            // Finite blink ended: go back to the lit state
+            led->blink_end_on = 0;
+            led->on           = 1;
+            hal_gpio_write(led->pin, led->on_high);
+        }
         return;
+    }
 
     if (led->on) {
         led->on = 0;
@@ -45,6 +54,7 @@ static void led_blink_handler(void *arg) {
 void led_blink(led_t *led, uint16_t on_time_ms, uint16_t off_time_ms,
                uint16_t times) {
     // Always set new durations
+    led->blink_end_on   = 0;
     led->blink_time_on  = on_time_ms;
     led->blink_time_off = off_time_ms;
 

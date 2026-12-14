@@ -117,6 +117,9 @@ if __name__ == "__main__":
                 "switchNames": switch_names,
                 "relayNames": relay_names,
                 "relayIndicatorNames": relay_names[:indicators_cnt],
+                "switchIndicatorNames": switch_names[relay_cnt:indicators_cnt]
+                if device.get("switch_indicator") in ("yes", True)
+                else [],
                 "coverSwitchNames": cover_switch_names,
                 "coverNames": cover_names,
                 "has_dedicated_net_led": has_dedicated_net_led,
