@@ -1,9 +1,9 @@
-name: Build Moes 6-button (stage A)
+name: Build Moes 6-button (stage B)
 
 on:
   workflow_dispatch:
   push:
-    branches: [moes-6btn-a]
+    branches: [moes-6btn]
 
 jobs:
   build:
@@ -30,14 +30,14 @@ jobs:
       - name: Build firmware and local OTA index
         run: |
           mkdir -p out
-          board=SWITCH_MOES_SCENE_TS0726_5BTN
+          board=SWITCH_MOES_SCENE_TS0726_6BTN
           BOARD=$board DEVICE_TYPE=router make board/build
           src=$(ls bin/router/$board/*-forced.zigbee)
-          cp "$src" out/moes_5BTN_A_forced.zigbee
+          cp "$src" out/moes_6BTN_forced.zigbee
           (cd out && python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
-             moes_5BTN_A_forced.zigbee index_5BTN_A_forced.json --board $board --base-url ota-moes)
+             moes_6BTN_forced.zigbee index_6BTN_forced.json --board $board --base-url ota-moes)
           cp zigbee2mqtt/converters/switch_custom.js out/
-          cp bin/router/$board/*.bin out/moes_5BTN_A_wired.bin
+          cp bin/router/$board/*.bin out/moes_6BTN_wired.bin
       - uses: actions/upload-artifact@v4
         with:
           name: moes-firmware

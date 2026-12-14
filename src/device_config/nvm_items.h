@@ -11,8 +11,14 @@
 #define NV_ITEM_BASIC_CLUSTER_DATA       3
 // switch_idx and relay_idx below are zero indexes, e.g. first switch has
 // switch_idx = 0
-#define NV_ITEM_SWITCH_CLUSTER_DATA(switch_idx) \
-        (NV_ITEM_BASIC_CLUSTER_DATA + 1 + switch_idx)
+// Switches 0..4 keep their old slots. A sixth switch gets a separate slot, so
+// that stored relay/cover settings do not move.
+#define MAX_SWITCH_CLUSTERS              6
+#define NV_ITEM_EXTRA_SWITCH_BASE        40
+#define NV_ITEM_SWITCH_CLUSTER_DATA(switch_idx)                  \
+        ((switch_idx) < MAX_SWITCHES                             \
+           ? (NV_ITEM_BASIC_CLUSTER_DATA + 1 + (switch_idx))     \
+           : (NV_ITEM_EXTRA_SWITCH_BASE + (switch_idx) - MAX_SWITCHES))
 #define NV_ITEM_RELAY_CLUSTER_DATA(relay_idx) \
         (NV_ITEM_BASIC_CLUSTER_DATA + MAX_SWITCHES + 1 + relay_idx)
 #define NV_ITEM_COVER_SWITCH_CONFIG(cover_switch_idx) \

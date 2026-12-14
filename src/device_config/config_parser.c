@@ -19,6 +19,7 @@
 #include "base_components/battery.h"
 #include "config_nv.h"
 #include "device_config/device_params_nv.h"
+#include "device_config/nvm_items.h"
 #include "device_config/reset.h"
 #include "hal/system.h"
 #include "hal/zigbee.h"
@@ -35,7 +36,7 @@ network_indicator_t network_indicator = {
     .manual_state_when_connected = 1,
 };
 
-led_t   leds[5];
+led_t   leds[7];
 uint8_t leds_cnt = 0;
 
 button_t buttons[11];
@@ -50,7 +51,6 @@ zigbee_basic_cluster basic_cluster = {
 
 zigbee_group_cluster group_cluster = {};
 
-#define MAX_SWITCH_CLUSTERS 5
 zigbee_switch_cluster switch_clusters[MAX_SWITCH_CLUSTERS];
 uint8_t switch_clusters_cnt = 0;
 
