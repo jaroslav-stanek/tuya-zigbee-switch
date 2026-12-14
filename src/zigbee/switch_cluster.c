@@ -61,15 +61,15 @@ static void switch_cluster_flash_indicator(zigbee_switch_cluster *cluster) {
     if (cluster->indicator_led == NULL) {
         return;
     }
-    // Skip flash when relay is attached — the relay toggle itself changes the
-    // indicator, and the blink would race with sync_indicator_led.
-    if (cluster->relay_mode != ZCL_ONOFF_CONFIGURATION_RELAY_MODE_DETACHED &&
-        switch_cluster_has_valid_relay(cluster)) {
+    // Flash only in detached relay mode. In every other mode the button drives
+    // a (real or virtual) relay and the LED follows that relay's state.
+    if (cluster->relay_mode != ZCL_ONOFF_CONFIGURATION_RELAY_MODE_DETACHED) {
         return;
     }
     // Only flash when LED is idle (not in "not connected" forever-blink)
     if (cluster->indicator_led->blink_times_left == 0) {
-        led_blink(cluster->indicator_led, 50, 50, 1);
+        // Detached mode: 3 visible flashes, 200 ms on, 150 ms off
+        led_blink(cluster->indicator_led, 200, 150, 3);
     }
 }
 

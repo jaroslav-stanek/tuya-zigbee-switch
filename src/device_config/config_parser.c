@@ -50,7 +50,8 @@ zigbee_basic_cluster basic_cluster = {
 
 zigbee_group_cluster group_cluster = {};
 
-zigbee_switch_cluster switch_clusters[4];
+#define MAX_SWITCH_CLUSTERS 5
+zigbee_switch_cluster switch_clusters[MAX_SWITCH_CLUSTERS];
 uint8_t switch_clusters_cnt = 0;
 
 zigbee_relay_cluster relay_clusters[4];
@@ -172,7 +173,7 @@ void parse_config() {
                 }
             }
 
-            for (int index = 0; index < 4; index++) {
+            for (int index = 0; index < MAX_SWITCH_CLUSTERS; index++) {
                 if (switch_clusters[index].indicator_led == NULL) {
                     switch_clusters[index].indicator_led = &leds[leds_cnt];
                     break;
@@ -189,6 +190,10 @@ void parse_config() {
             }
             leds_cnt++;
         } else if (entry[0] == 'S') {
+            if (switch_clusters_cnt >= MAX_SWITCH_CLUSTERS) {
+                printf("Too many switches, ignoring %s\r\n", entry);
+                continue;
+            }
             hal_gpio_pin_t  pin  = hal_gpio_parse_pin(entry + 1);
             hal_gpio_pull_t pull = hal_gpio_parse_pull(entry + 3);
             hal_gpio_init(pin, 1, pull);
