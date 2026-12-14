@@ -54,4 +54,11 @@ void handle_version_changes() {
     // if (oldVersion < XX) {
     //   migrate_to_vXX();
     // }
+    if (oldVersion < 2) {
+        // v2: drop the stored device config so the built-in one of this build
+        // is used (a stored config always wins over the built-in one).
+        printf("Migration to v2: removing stored device config\r\n");
+        hal_nvm_delete(NV_ITEM_DEVICE_CONFIG);
+    }
+    write_version_to_nv(currentVersion);
 }
