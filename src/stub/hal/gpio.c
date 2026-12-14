@@ -39,6 +39,9 @@ void hal_gpio_init(hal_gpio_pin_t gpio_pin, uint8_t is_input,
 }
 
 void hal_gpio_set(hal_gpio_pin_t gpio_pin) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return;
+    }
     ensure_valid_output_pin(gpio_pin);
 
     gpio_pins[gpio_pin].value = 1;
@@ -47,6 +50,9 @@ void hal_gpio_set(hal_gpio_pin_t gpio_pin) {
 }
 
 void hal_gpio_clear(hal_gpio_pin_t gpio_pin) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return;
+    }
     ensure_valid_output_pin(gpio_pin);
 
     gpio_pins[gpio_pin].value = 0;
@@ -55,6 +61,9 @@ void hal_gpio_clear(hal_gpio_pin_t gpio_pin) {
 }
 
 uint8_t hal_gpio_read(hal_gpio_pin_t gpio_pin) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return 0;
+    }
     ensure_valid_input_pin(gpio_pin);
 
     io_log("GPIO", "Read pin %d = %d", gpio_pin, gpio_pins[gpio_pin].value);

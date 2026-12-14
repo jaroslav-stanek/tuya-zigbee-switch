@@ -20,8 +20,12 @@
         ((switch_idx) < MAX_SWITCHES                             \
            ? (NV_ITEM_BASIC_CLUSTER_DATA + 1 + (switch_idx))     \
            : (NV_ITEM_EXTRA_SWITCH_BASE + (switch_idx) - MAX_SWITCHES))
-#define NV_ITEM_RELAY_CLUSTER_DATA(relay_idx) \
-        (NV_ITEM_BASIC_CLUSTER_DATA + MAX_SWITCHES + 1 + relay_idx)
+// Relays 0..4 keep their old slots; relays 5.. get separate slots.
+#define NV_ITEM_EXTRA_RELAY_BASE         41
+#define NV_ITEM_RELAY_CLUSTER_DATA(relay_idx)                    \
+        ((relay_idx) < MAX_RELAYS                                \
+           ? (NV_ITEM_BASIC_CLUSTER_DATA + MAX_SWITCHES + 1 + (relay_idx)) \
+           : (NV_ITEM_EXTRA_RELAY_BASE + (relay_idx) - MAX_RELAYS))
 #define NV_ITEM_COVER_SWITCH_CONFIG(cover_switch_idx) \
         (NV_ITEM_BASIC_CLUSTER_DATA + MAX_SWITCHES + MAX_RELAYS + 1 + cover_switch_idx)
 #define NV_ITEM_COVER_CONFIG(cover_idx)                                                    \

@@ -71,6 +71,9 @@ static void gpio_init_hw(hal_gpio_pin_t gpio_pin, uint8_t is_input,
 
 void hal_gpio_init(hal_gpio_pin_t gpio_pin, uint8_t is_input,
                    hal_gpio_pull_t pull) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return; // virtual relay: no pin
+    }
     gpio_init_hw(gpio_pin, is_input, pull);
 
     gpio_config_t *config = find_gpio_config(gpio_pin);
@@ -118,6 +121,9 @@ void telink_gpio_to_pull_for_deep_retention() {
 }
 
 void hal_gpio_set(hal_gpio_pin_t gpio_pin) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return;
+    }
     gpio_write((GPIO_PinTypeDef)gpio_pin, 1);
     gpio_config_t *config = find_gpio_config(gpio_pin);
     if (config) {
@@ -126,6 +132,9 @@ void hal_gpio_set(hal_gpio_pin_t gpio_pin) {
 }
 
 void hal_gpio_clear(hal_gpio_pin_t gpio_pin) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return;
+    }
     gpio_write((GPIO_PinTypeDef)gpio_pin, 0);
     gpio_config_t *config = find_gpio_config(gpio_pin);
     if (config) {
@@ -134,6 +143,9 @@ void hal_gpio_clear(hal_gpio_pin_t gpio_pin) {
 }
 
 uint8_t hal_gpio_read(hal_gpio_pin_t gpio_pin) {
+    if (gpio_pin == HAL_INVALID_PIN) {
+        return 0;
+    }
     return gpio_read((GPIO_PinTypeDef)gpio_pin) ? 1 : 0;
 }
 
