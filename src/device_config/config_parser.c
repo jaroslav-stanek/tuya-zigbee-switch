@@ -54,7 +54,7 @@ zigbee_group_cluster group_cluster = {};
 zigbee_switch_cluster switch_clusters[MAX_SWITCH_CLUSTERS];
 uint8_t switch_clusters_cnt = 0;
 
-zigbee_relay_cluster relay_clusters[4];
+zigbee_relay_cluster relay_clusters[MAX_RELAY_CLUSTERS];
 uint8_t relay_clusters_cnt = 0;
 
 zigbee_cover_switch_cluster cover_switch_clusters[3];
@@ -63,8 +63,8 @@ uint8_t cover_switch_clusters_cnt = 0;
 zigbee_cover_cluster cover_clusters[3];
 uint8_t cover_clusters_cnt = 0;
 
-hal_zigbee_cluster  clusters[40];
-hal_zigbee_endpoint endpoints[10];
+hal_zigbee_cluster  clusters[48];
+hal_zigbee_endpoint endpoints[12];
 
 uint16_t relay_pulse_ms = 100;
 uint16_t pulse_delay_ms = (uint16_t)-1;
@@ -166,7 +166,7 @@ void parse_config() {
             leds[leds_cnt].on_high = entry[3] != 'i';
             led_init(&leds[leds_cnt]);
 
-            for (int index = 0; index < 4; index++) {
+            for (int index = 0; index < MAX_RELAY_CLUSTERS; index++) {
                 if (relay_clusters[index].indicator_led == NULL) {
                     relay_clusters[index].indicator_led = &leds[leds_cnt];
                     break;

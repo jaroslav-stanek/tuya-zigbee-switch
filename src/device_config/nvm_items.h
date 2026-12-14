@@ -14,6 +14,7 @@
 // Switches 0..4 keep their old slots. A sixth switch gets a separate slot, so
 // that stored relay/cover settings do not move.
 #define MAX_SWITCH_CLUSTERS              6
+#define MAX_RELAY_CLUSTERS               6
 #define NV_ITEM_EXTRA_SWITCH_BASE        40
 #define NV_ITEM_SWITCH_CLUSTER_DATA(switch_idx)                  \
         ((switch_idx) < MAX_SWITCHES                             \

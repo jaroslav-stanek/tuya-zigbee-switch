@@ -36,7 +36,7 @@ void relay_cluster_handle_startup_mode(zigbee_relay_cluster *cluster);
 
 void sync_indicator_led(zigbee_relay_cluster *cluster);
 
-zigbee_relay_cluster *relay_cluster_by_endpoint[10];
+zigbee_relay_cluster *relay_cluster_by_endpoint[13];
 
 void relay_cluster_callback_attr_write_trampoline(uint8_t endpoint,
                                                   uint16_t attribute_id) {
@@ -45,7 +45,7 @@ void relay_cluster_callback_attr_write_trampoline(uint8_t endpoint,
 }
 
 void update_relay_clusters() {
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 13; i++) {
         if (relay_cluster_by_endpoint[i] != NULL) {
             sync_indicator_led(relay_cluster_by_endpoint[i]);
         }

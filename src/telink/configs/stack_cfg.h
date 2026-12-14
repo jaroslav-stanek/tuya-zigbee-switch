@@ -20,10 +20,10 @@
  */
 
 /* ZCL: Maximum number of clusters (in + out cluster count) */
-#define ZCL_CLUSTER_NUM_MAX        40
+#define ZCL_CLUSTER_NUM_MAX        48
 
 /* ZCL: Maximum number of reporting table entries */
-#define ZCL_REPORTING_TABLE_NUM    16
+#define ZCL_REPORTING_TABLE_NUM    24
 
 /* ZCL: Maximum number of scene table entries */
 #define ZCL_SCENE_TABLE_NUM        8

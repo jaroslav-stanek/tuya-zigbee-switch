@@ -33,7 +33,7 @@
 // walks away without stopping the motor.
 #define MANUAL_MODE_TIMEOUT_MS    300000
 
-static zigbee_cover_cluster *      cover_cluster_by_endpoint[10];
+static zigbee_cover_cluster *      cover_cluster_by_endpoint[13];
 static zigbee_cover_cluster_config nv_config_buffer;
 
 // Window covering type attribute - required by ZCL spec but not actively used.
