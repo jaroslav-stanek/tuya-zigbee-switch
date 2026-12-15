@@ -8,8 +8,8 @@ from tests.zcl_consts import (
     ZCL_CLUSTER_LEVEL_CONTROL,
     ZCL_CLUSTER_ON_OFF,
     ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG,
-    ZCL_CMD_LEVEL_MOVE_WITH_ON_OFF,
-    ZCL_CMD_LEVEL_STOP_WITH_ON_OFF,
+    ZCL_CMD_LEVEL_MOVE,
+    ZCL_CMD_LEVEL_STOP,
     ZCL_CMD_ONOFF_OFF,
     ZCL_CMD_ONOFF_ON,
     ZCL_CMD_ONOFF_TOGGLE,
@@ -327,7 +327,7 @@ def test_momentary_mode_level_control_commands_long_press(
     momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_MOVE_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_MOVE,
     )
 
     momentary_device.release_button(relay_button_pair.button_pin)
@@ -335,7 +335,7 @@ def test_momentary_mode_level_control_commands_long_press(
     momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_STOP_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_STOP,
     )
 
 
@@ -358,7 +358,7 @@ def test_momentary_mode_level_control_commands_use_configured_step(
     cmd_data = momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_MOVE_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_MOVE,
     )
     assert cmd_data.data[1] == move_rate
 
@@ -367,7 +367,7 @@ def test_momentary_mode_level_control_commands_use_configured_step(
     momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_STOP_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_STOP,
     )
 
 
@@ -380,14 +380,14 @@ def test_momentary_mode_level_control_direction_alternates(
     cmd_data = momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_MOVE_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_MOVE,
     )
     assert cmd_data.data[0] == ZCL_LEVEL_MOVE_UP
     momentary_device.release_button(relay_button_pair.button_pin)
     momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_STOP_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_STOP,
     )
     momentary_device.clear_events()
 
@@ -397,14 +397,14 @@ def test_momentary_mode_level_control_direction_alternates(
     cmd_data = momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_MOVE_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_MOVE,
     )
     assert cmd_data.data[0] == ZCL_LEVEL_MOVE_DOWN
     momentary_device.release_button(relay_button_pair.button_pin)
     momentary_device.wait_for_cmd_send(
         relay_button_pair.switch_endpoint,
         ZCL_CLUSTER_LEVEL_CONTROL,
-        ZCL_CMD_LEVEL_STOP_WITH_ON_OFF,
+        ZCL_CMD_LEVEL_STOP,
     )
 
 

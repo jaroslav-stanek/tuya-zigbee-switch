@@ -3,11 +3,13 @@ name: Build Moes 6-button (release)
 on:
   workflow_dispatch:
   push:
-    branches: [moes-6btn-release]
+    branches: [moes-6btn-release, moes-6btn-e]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,22 +32,34 @@ jobs:
       - name: Build firmware and local OTA index
         run: |
           mkdir -p out
+          v=$(cat VERSION)
           board=SWITCH_MOES_SCENE_TS0726_6BTN
           BOARD=$board DEVICE_TYPE=router make board/build
           d=bin/router/$board
           norm=$(ls $d/*.zigbee | grep -v -e '-forced' -e 'from_tuya')
-          cp "$norm" out/moes_6BTN_release.zigbee
-          cp "$(ls $d/*-from_tuya.zigbee)" out/moes_6BTN_from_tuya.zigbee
-          cp "$(ls $d/*-forced.zigbee)" out/moes_6BTN_forced.zigbee
+          cp "$norm" out/moes_6BTN_${v}.zigbee
+          cp "$(ls $d/*-from_tuya.zigbee)" out/moes_6BTN_${v}_from_tuya.zigbee
+          cp "$(ls $d/*-forced.zigbee)" out/moes_6BTN_${v}_forced.zigbee
           (cd out && python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
-             moes_6BTN_release.zigbee index_6BTN_release.json --board $board --base-url ota-moes
+             moes_6BTN_${v}.zigbee index_6BTN_${v}.json --board $board --base-url ota-moes
            python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
-             moes_6BTN_from_tuya.zigbee index_6BTN_release.json --board $board --base-url ota-moes
+             moes_6BTN_${v}_from_tuya.zigbee index_6BTN_${v}.json --board $board --base-url ota-moes
            python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
-             moes_6BTN_forced.zigbee index_6BTN_forced_rel.json --board $board --base-url ota-moes)
+             moes_6BTN_${v}_forced.zigbee index_6BTN_${v}_forced.json --board $board --base-url ota-moes)
           cp zigbee2mqtt/converters/switch_custom.js out/
-          cp bin/router/$board/*.bin out/moes_6BTN_release_wired.bin
+          cp bin/router/$board/*.bin out/moes_6BTN_${v}_wired.bin
       - uses: actions/upload-artifact@v4
         with:
           name: moes-firmware
           path: out/
+      - name: Publish the build files to a branch (downloadable without login)
+        run: |
+          cp -r out /tmp/out
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan pub
+          git rm -rq --cached . ; git clean -fdxq
+          cp -r /tmp/out/. .
+          git add -A
+          git commit -q -m "build outputs of $GITHUB_SHA"
+          git push -f origin "pub:refs/heads/build-out-$GITHUB_REF_NAME"
