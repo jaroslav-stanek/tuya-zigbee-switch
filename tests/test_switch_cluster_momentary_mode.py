@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from tests.conftest import Device, RelayButtonPair
@@ -710,6 +712,7 @@ def test_momentary_double_click_keeps_explicit_on_action(
 
 
 def _multistate_changes(device: Device, ep: int) -> int:
+    time.sleep(0.3)  # the stub reports its events asynchronously
     return sum(
         1
         for e in device._events
