@@ -642,6 +642,7 @@ MULTISTATE_CLICK_3 = 7
 
 
 def _cmds(device: Device) -> list[int]:
+    time.sleep(0.3)  # the stub reports its events asynchronously
     return [c.cmd for c in device.zcl_list_cmds()]
 
 
@@ -763,6 +764,7 @@ def _click3_cmds(device: Device, ep: int, pin: str) -> list[tuple[int, bytes]]:
         device.click_button(pin)
         device.step_time(50)
     device.step_time(600)
+    time.sleep(0.3)  # the stub reports its events asynchronously
     return [
         (c.cmd, c.data)
         for c in device.zcl_list_cmds()
