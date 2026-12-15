@@ -63,6 +63,27 @@ static void sync_switch_indicator_led(zigbee_switch_cluster *cluster) {
     }
 }
 
+// Believed state of the room: a button whose LED is free (no relay) and that is set to
+// toggle_smart_sync uses its indicator value as the state of its room. Home Assistant writes
+// that value whenever a lamp of the room changes; the button flips it itself on every press,
+// so it keeps working when HA is down. A press then sends an explicit On or Off from this
+// belief, never a Toggle, so a mixed state is settled by the first press.
+static bool switch_cluster_uses_belief(const zigbee_switch_cluster *cluster) {
+    return cluster->indicator_led != NULL && switch_cluster_led_is_free(cluster) &&
+           cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SMART_SYNC;
+}
+
+static void switch_cluster_set_belief(zigbee_switch_cluster *cluster, uint8_t on) {
+    cluster->indicator_state = on ? 1 : 0;
+    sync_switch_indicator_led(cluster);
+}
+
+// Buttons whose single press toggles their targets (click counting applies to them)
+static bool switch_cluster_is_toggle_like(const zigbee_switch_cluster *cluster) {
+    return cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE ||
+           switch_cluster_uses_belief(cluster);
+}
+
 void update_switch_clusters() {
     for (int i = 0; i < switch_clusters_cnt; i++) {
         sync_switch_indicator_led(&switch_clusters[i]);
@@ -74,8 +95,8 @@ static bool switch_cluster_has_valid_relay(const zigbee_switch_cluster *cluster)
 }
 
 static void switch_cluster_flash_indicator(zigbee_switch_cluster *cluster) {
-    if (cluster->indicator_led == NULL) {
-        return;
+    if (cluster->indicator_led == NULL || switch_cluster_uses_belief(cluster)) {
+        return; // with a believed state the LED itself shows the result of the press
     }
     // Flash only in detached relay mode. In every other mode the button drives
     // a (real or virtual) relay and the LED follows that relay's state.
@@ -272,7 +293,12 @@ void switch_cluster_binding_action_on(zigbee_switch_cluster *cluster) {
 
     case ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SMART_SYNC:
     case ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SMART_OPPOSITE:
-        if (!switch_cluster_has_valid_relay(cluster)) {
+        if (switch_cluster_uses_belief(cluster)) {
+            // explicit command from the believed state, then flip the belief
+            uint8_t new_state = cluster->indicator_state ? 0 : 1;
+            switch_cluster_set_belief(cluster, new_state);
+            cmd_id = new_state ? ZCL_CMD_ONOFF_ON : ZCL_CMD_ONOFF_OFF;
+        } else if (!switch_cluster_has_valid_relay(cluster)) {
             cmd_id = ZCL_CMD_ONOFF_TOGGLE;
         } else {
             zigbee_relay_cluster *relay_cluster =
@@ -373,20 +399,25 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
 // for toggle_simple buttons whose bound command is not tied to a long press.
 static void switch_cluster_click_command(zigbee_switch_cluster *cluster,
                                          uint8_t count) {
-    if (count < 2 ||
-        cluster->action != ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE ||
+    if (count < 2 || !switch_cluster_is_toggle_like(cluster) ||
         cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_LONG ||
         hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
         return;
     }
     hal_zigbee_cmd c;
+    uint8_t        believed_on;
     if (count >= 3 && g_click_3_level != 0) {
         c = build_level_move_to_level_onoff_cmd(cluster->endpoint,
                                                 g_click_3_level);
+        believed_on = 1;
     } else {
         c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
+        believed_on = 0;
     }
     hal_zigbee_send_cmd_to_bindings(&c);
+    if (switch_cluster_uses_belief(cluster)) {
+        switch_cluster_set_belief(cluster, believed_on);
+    }
 }
 
 // End of a click sequence: report how many presses it had (click_1, click_2,
@@ -462,8 +493,7 @@ static void switch_cluster_click_cancel(zigbee_switch_cluster *cluster) {
 // what a multi-click means is decided when the sequence ends and its count is
 // known (see switch_cluster_click_command).
 static void switch_cluster_binding_action_click(zigbee_switch_cluster *cluster) {
-    if (cluster->click_cnt >= 2 &&
-        cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE) {
+    if (cluster->click_cnt >= 2 && switch_cluster_is_toggle_like(cluster)) {
         return;
     }
     switch_cluster_binding_action_on(cluster);
