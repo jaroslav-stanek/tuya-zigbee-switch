@@ -732,8 +732,10 @@ def test_momentary_click_event_is_reported_after_window(
         momentary_device.step_time(50)
     before = _multistate_changes(momentary_device, ep)
     # window (250 ms) is over: click event reported, then back to "not pressed"
+    momentary_device.step_time(300)
+    assert _multistate_changes(momentary_device, ep) == before + 1  # click value
     momentary_device.step_time(400)
-    assert _multistate_changes(momentary_device, ep) == before + 2
+    assert _multistate_changes(momentary_device, ep) == before + 2  # fall-back
     assert momentary_device.zcl_switch_get_multistate_value(ep) == "0"
 
 

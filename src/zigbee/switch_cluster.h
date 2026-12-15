@@ -38,6 +38,7 @@ typedef struct {
     // when the window ends.
     uint8_t              click_cnt;
     uint8_t              click_pending;   // a sequence is waiting for its report
+    uint8_t              click_fallback;  // click value sent, "not pressed" follows
     hal_task_t           click_task;
 } zigbee_switch_cluster;
 

@@ -24,6 +24,7 @@ const uint16_t multistate_num_of_states  = 3;
 // click sequence ended: 5 = one click, 6 = two, 7 = three, 8 = four or more
 #define MULTISTATE_CLICK_BASE      4
 #define MULTISTATE_CLICK_MAX       8
+#define CLICK_FALLBACK_DELAY_MS    300
 
 extern zigbee_relay_cluster relay_clusters[];
 extern uint8_t relay_clusters_cnt;
@@ -370,6 +371,17 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
 // End of a click sequence: report how many presses it had (click_1, click_2,
 // ...), then start counting afresh.
 void switch_cluster_click_report(zigbee_switch_cluster *cluster) {
+    if (cluster->click_fallback) {
+        // Second step: the click value has been sent, return to "not pressed"
+        cluster->click_fallback = 0;
+        if (!cluster->button->pressed) {
+            cluster->multistate_state = MULTISTATE_NOT_PRESSED;
+            hal_zigbee_notify_attribute_changed(
+                cluster->endpoint, ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
+                ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+        }
+        return;
+    }
     cluster->click_pending = 0;
     if (cluster->click_cnt == 0) {
         return;
@@ -379,16 +391,15 @@ void switch_cluster_click_report(zigbee_switch_cluster *cluster) {
         value = MULTISTATE_CLICK_MAX;
     }
     cluster->click_cnt = 0;
-    // Report the click event, then fall back to "not pressed" so that the next
-    // press is a change again.
+    // Report the click event. The stack reads the value when it transmits, so
+    // the fall-back to "not pressed" (which makes the next press a change
+    // again) must come later, as a second step of this task.
     cluster->multistate_state = value;
     hal_zigbee_notify_attribute_changed(cluster->endpoint,
                                         ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
                                         ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
-    cluster->multistate_state = MULTISTATE_NOT_PRESSED;
-    hal_zigbee_notify_attribute_changed(cluster->endpoint,
-                                        ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
-                                        ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+    cluster->click_fallback = 1;
+    hal_tasks_schedule(&cluster->click_task, CLICK_FALLBACK_DELAY_MS);
 }
 
 // A press that follows the previous release within the click window extends
@@ -399,6 +410,7 @@ static void switch_cluster_click_press(zigbee_switch_cluster *cluster) {
         return;
     }
     hal_tasks_unschedule(&cluster->click_task);
+    cluster->click_fallback = 0;
     if (cluster->click_pending && cluster->click_cnt < 255) {
         cluster->click_cnt++;
     } else {
