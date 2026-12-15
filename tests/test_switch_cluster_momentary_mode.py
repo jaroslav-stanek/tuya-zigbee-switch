@@ -6,6 +6,7 @@ from tests.zcl_consts import (
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_LONG_PRESS_DUR,
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_RELAY_INDEX,
     ZCL_CLUSTER_LEVEL_CONTROL,
+    ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
     ZCL_CLUSTER_ON_OFF,
     ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG,
     ZCL_CMD_LEVEL_MOVE,
@@ -626,3 +627,119 @@ def test_long_press_duration_zero_doesnt_freeze_device(
 
     # Just to check device is responsive
     momentary_device.get_gpio(relay_button_pair.relay_pin, refresh=True)
+
+
+# --- click counting: double click = explicit Off, click_N events ---
+
+MULTISTATE_CLICK_1 = 5
+MULTISTATE_CLICK_2 = 6
+MULTISTATE_CLICK_3 = 7
+
+
+def _cmds(device: Device) -> list[int]:
+    return [c.cmd for c in device.zcl_list_cmds()]
+
+
+@pytest.mark.parametrize(
+    "binding_mode",
+    [
+        ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT,
+        ZCL_ONOFF_CONFIGURATION_BINDED_MODE_RISE,
+    ],
+    ids=["short", "rise"],
+)
+def test_momentary_double_click_sends_off_instead_of_toggle(
+    momentary_device: Device, relay_button_pair: RelayButtonPair, binding_mode: int
+):
+    ep = relay_button_pair.switch_endpoint
+    momentary_device.zcl_switch_binding_mode_set(ep, binding_mode)
+    momentary_device.zcl_switch_actions_set(
+        ep, ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE
+    )
+    momentary_device.clear_events()
+
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(50)
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(600)
+
+    cmds = [c for c in _cmds(momentary_device) if c in (ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF)]
+    assert cmds == [ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF]
+
+
+def test_momentary_two_slow_clicks_are_two_toggles(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    ep = relay_button_pair.switch_endpoint
+    momentary_device.zcl_switch_binding_mode_set(
+        ep, ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT
+    )
+    momentary_device.zcl_switch_actions_set(
+        ep, ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE
+    )
+    momentary_device.clear_events()
+
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(600)
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(600)
+
+    cmds = [c for c in _cmds(momentary_device) if c in (ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF)]
+    assert cmds == [ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_TOGGLE]
+
+
+def test_momentary_double_click_keeps_explicit_on_action(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    ep = relay_button_pair.switch_endpoint
+    momentary_device.zcl_switch_binding_mode_set(
+        ep, ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT
+    )
+    momentary_device.zcl_switch_actions_set(
+        ep, ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_ONOFF
+    )
+    momentary_device.clear_events()
+
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(50)
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(600)
+
+    cmds = [c for c in _cmds(momentary_device) if c in (ZCL_CMD_ONOFF_ON, ZCL_CMD_ONOFF_OFF)]
+    assert cmds == [ZCL_CMD_ONOFF_ON, ZCL_CMD_ONOFF_ON]
+
+
+def _multistate_changes(device: Device, ep: int) -> int:
+    return sum(
+        1
+        for e in device._events
+        if e.kind == "zcl_attr_change"
+        and int(e.payload["ep"]) == ep
+        and int(e.payload["cluster"], 16) == ZCL_CLUSTER_MULTISTATE_INPUT_BASIC
+    )
+
+
+def test_momentary_click_event_is_reported_after_window(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    ep = relay_button_pair.switch_endpoint
+    momentary_device.clear_events()
+    for _ in range(3):
+        momentary_device.click_button(relay_button_pair.button_pin)
+        momentary_device.step_time(50)
+    before = _multistate_changes(momentary_device, ep)
+    # window (250 ms) is over: click event reported, then back to "not pressed"
+    momentary_device.step_time(400)
+    assert _multistate_changes(momentary_device, ep) == before + 2
+    assert momentary_device.zcl_switch_get_multistate_value(ep) == "0"
+
+
+def test_momentary_long_press_is_not_a_click(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    ep = relay_button_pair.switch_endpoint
+    momentary_device.clear_events()
+    momentary_device.long_click_button(relay_button_pair.button_pin)
+    before = _multistate_changes(momentary_device, ep)
+    momentary_device.step_time(600)
+    assert _multistate_changes(momentary_device, ep) == before

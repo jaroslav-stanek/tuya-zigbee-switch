@@ -3,6 +3,7 @@
 
 #include "base_components/button.h"
 #include "base_components/led.h"
+#include "hal/tasks.h"
 #include "hal/zigbee.h"
 #include <stdint.h>
 
@@ -32,6 +33,12 @@ typedef struct {
     uint8_t              level_move_direction;
     led_t *              indicator_led;
     uint8_t              indicator_state; // 0xff06, not stored in NV
+    // Click counting: presses that follow each other within the click window
+    // form one sequence; its count is reported (through the multistate value)
+    // when the window ends.
+    uint8_t              click_cnt;
+    uint8_t              click_pending;   // a sequence is waiting for its report
+    hal_task_t           click_task;
 } zigbee_switch_cluster;
 
 void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,

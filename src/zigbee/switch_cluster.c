@@ -1,5 +1,6 @@
 #include "switch_cluster.h"
 #include "base_components/relay.h"
+#include "device_config/device_params_nv.h"
 #include "cluster_common.h"
 #include "consts.h"
 #include "device_config/nvm_items.h"
@@ -20,6 +21,9 @@ const uint16_t multistate_num_of_states  = 3;
 #define MULTISTATE_LONG_PRESS      2
 #define MULTISTATE_POSITION_ON     3
 #define MULTISTATE_POSITION_OFF    4
+// click sequence ended: 5 = one click, 6 = two, 7 = three, 8 = four or more
+#define MULTISTATE_CLICK_BASE      4
+#define MULTISTATE_CLICK_MAX       8
 
 extern zigbee_relay_cluster relay_clusters[];
 extern uint8_t relay_clusters_cnt;
@@ -92,6 +96,7 @@ void switch_cluster_on_write_attr(zigbee_switch_cluster *cluster,
                                   uint16_t attribute_id);
 
 void switch_cluster_report_action(zigbee_switch_cluster *cluster);
+void switch_cluster_click_report(zigbee_switch_cluster *cluster);
 
 void switch_cluster_callback_attr_write_trampoline(uint8_t endpoint,
                                                    uint16_t attribute_id) {
@@ -134,6 +139,9 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
         SETUP_ATTR(8, ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_INDICATOR_STATE,
                    ZCL_DATA_TYPE_BOOLEAN, ATTR_WRITABLE, cluster->indicator_state);
     }
+    cluster->click_task.handler = (task_handler_t)switch_cluster_click_report;
+    cluster->click_task.arg     = cluster;
+    hal_tasks_init(&cluster->click_task);
 
     // Configuration
     endpoint->clusters[endpoint->cluster_count].cluster_id =
@@ -359,6 +367,77 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
     }
 }
 
+// End of a click sequence: report how many presses it had (click_1, click_2,
+// ...), then start counting afresh.
+void switch_cluster_click_report(zigbee_switch_cluster *cluster) {
+    cluster->click_pending = 0;
+    if (cluster->click_cnt == 0) {
+        return;
+    }
+    uint16_t value = MULTISTATE_CLICK_BASE + cluster->click_cnt;
+    if (value > MULTISTATE_CLICK_MAX) {
+        value = MULTISTATE_CLICK_MAX;
+    }
+    cluster->click_cnt = 0;
+    // Report the click event, then fall back to "not pressed" so that the next
+    // press is a change again.
+    cluster->multistate_state = value;
+    hal_zigbee_notify_attribute_changed(cluster->endpoint,
+                                        ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
+                                        ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+    cluster->multistate_state = MULTISTATE_NOT_PRESSED;
+    hal_zigbee_notify_attribute_changed(cluster->endpoint,
+                                        ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
+                                        ZCL_ATTR_MULTISTATE_INPUT_PRESENT_VALUE);
+}
+
+// A press that follows the previous release within the click window extends
+// the sequence, otherwise it starts a new one.
+static void switch_cluster_click_press(zigbee_switch_cluster *cluster) {
+    if (g_click_window_ms == 0) {
+        cluster->click_cnt = 1;
+        return;
+    }
+    hal_tasks_unschedule(&cluster->click_task);
+    if (cluster->click_pending && cluster->click_cnt < 255) {
+        cluster->click_cnt++;
+    } else {
+        cluster->click_cnt = 1;
+    }
+}
+
+// Short click released: the sequence ends if no further press follows.
+static void switch_cluster_click_released(zigbee_switch_cluster *cluster) {
+    if (g_click_window_ms == 0) {
+        return;
+    }
+    cluster->click_pending = 1;
+    hal_tasks_schedule(&cluster->click_task, g_click_window_ms);
+}
+
+// Long press: not a click, drop the sequence
+static void switch_cluster_click_cancel(zigbee_switch_cluster *cluster) {
+    hal_tasks_unschedule(&cluster->click_task);
+    cluster->click_pending = 0;
+    cluster->click_cnt     = 0;
+}
+
+// Binding action of a momentary press. The second and later press of a click
+// sequence sends an explicit Off instead of the toggle, so that all targets
+// end up the same whatever their state was.
+static void switch_cluster_binding_action_click(zigbee_switch_cluster *cluster) {
+    if (cluster->click_cnt >= 2 &&
+        cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE) {
+        if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
+            return;
+        }
+        hal_zigbee_cmd c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
+        hal_zigbee_send_cmd_to_bindings(&c);
+        return;
+    }
+    switch_cluster_binding_action_on(cluster);
+}
+
 void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
     switch_cluster_flash_indicator(cluster);
 
@@ -375,12 +454,14 @@ void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
         return;
     }
 
+    switch_cluster_click_press(cluster);
+
     if (cluster->relay_mode == ZCL_ONOFF_CONFIGURATION_RELAY_MODE_RISE) {
         switch_cluster_relay_action_on(cluster);
     }
 
     if (cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_RISE) {
-        switch_cluster_binding_action_on(cluster);
+        switch_cluster_binding_action_click(cluster);
     }
 
     cluster->multistate_state = MULTISTATE_PRESS;
@@ -414,8 +495,9 @@ void switch_cluster_on_button_release(zigbee_switch_cluster *cluster) {
             switch_cluster_relay_action_on(cluster);
         }
         if (cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT) {
-            switch_cluster_binding_action_on(cluster);
+            switch_cluster_binding_action_click(cluster);
         }
+        switch_cluster_click_released(cluster);
     } else {
         // This is end of long press, send zcl_level stop
         switch_cluster_level_stop(cluster);
@@ -432,6 +514,8 @@ void switch_cluster_on_button_long_press(zigbee_switch_cluster *cluster) {
         // Toggle does not support modes (RISE, SHORT, LONG)
         return;
     }
+
+    switch_cluster_click_cancel(cluster);
 
     if (cluster->relay_mode == ZCL_ONOFF_CONFIGURATION_RELAY_MODE_LONG) {
         if (switch_cluster_has_valid_relay(cluster)) {

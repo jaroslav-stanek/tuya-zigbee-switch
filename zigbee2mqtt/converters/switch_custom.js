@@ -108,10 +108,10 @@ const romasku = {
             name,
             endpointName,
             access: "STATE_GET",
-            lookup: { released: 0, press: 1, long_press: 2, position_on: 3, position_off: 4 },
+            lookup: { released: 0, press: 1, long_press: 2, position_on: 3, position_off: 4, click_1: 5, click_2: 6, click_3: 7, click_4: 8 },
             cluster: "genMultistateInput",
             attribute: "presentValue",
-            description: "Action of the switch: 'released' or 'press' or 'long_press'",
+            description: "Action of the switch: 'released' or 'press' or 'long_press'; after a click sequence ends 'click_1', 'click_2', 'click_3' or 'click_4' (four or more presses within the click window)",
             entityCategory: "diagnostic",
         }),
     relayIndicatorMode: (name, endpointName) =>

@@ -11,8 +11,10 @@
  */
 
 extern uint8_t g_multi_press_reset_count;
+extern uint16_t g_click_window_ms;
 
 void device_params_load_from_nv(void);
 void device_params_set_multi_press_reset_count(uint8_t value);
+void device_params_set_click_window_ms(uint16_t value);
 
 #endif /* DEVICE_CONFIG_DEVICE_PARAMS_NV_H_ */
