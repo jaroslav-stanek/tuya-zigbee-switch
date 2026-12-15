@@ -47,6 +47,31 @@ build_level_move_onoff_cmd(uint8_t endpoint, uint8_t dir, uint8_t rate) {
     return c;
 }
 
+/* Move to level with on/off: switches the lamp on at the given level, no
+ * transition. Used by the 3rd press of a click sequence ("decent light"). */
+static inline hal_zigbee_cmd build_level_move_to_level_onoff_cmd(uint8_t endpoint,
+                                                                 uint8_t level) {
+    static uint8_t buf[3];
+
+    buf[0] = level;
+    buf[1] = 0; // transition time, 1/10 s, low byte
+    buf[2] = 0;
+
+    hal_zigbee_cmd c = {
+        .endpoint            = endpoint,
+        .profile_id          = ZCL_HA_PROFILE,
+        .cluster_id          = ZCL_CLUSTER_LEVEL_CONTROL,
+        .command_id          = ZCL_CMD_LEVEL_MOVE_TO_LEVEL_WITH_ON_OFF,
+        .cluster_specific    =                               1,
+        .direction           = HAL_ZIGBEE_DIR_CLIENT_TO_SERVER,
+        .disable_default_rsp =                               1,
+        .manufacturer_code   =                               0,
+        .payload             = buf,
+        .payload_len         = sizeof(buf),
+    };
+    return c;
+}
+
 static inline hal_zigbee_cmd build_level_stop_onoff_cmd(uint8_t endpoint) {
     hal_zigbee_cmd c = {
         .endpoint            = endpoint,

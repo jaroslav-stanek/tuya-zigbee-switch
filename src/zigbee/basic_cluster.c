@@ -48,6 +48,9 @@ void basic_cluster_callback_attr_write_trampoline(uint16_t attribute_id) {
     if (attribute_id == ZCL_ATTR_BASIC_CLICK_WINDOW_MS) {
         device_params_set_click_window_ms(g_click_window_ms);
     }
+    if (attribute_id == ZCL_ATTR_BASIC_CLICK_3_LEVEL) {
+        device_params_set_click_3_level(g_click_3_level);
+    }
 }
 
 void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
@@ -91,14 +94,16 @@ void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
                ATTR_WRITABLE, g_multi_press_reset_count);
     SETUP_ATTR(13, ZCL_ATTR_BASIC_CLICK_WINDOW_MS, ZCL_DATA_TYPE_UINT16,
                ATTR_WRITABLE, g_click_window_ms);
+    SETUP_ATTR(14, ZCL_ATTR_BASIC_CLICK_3_LEVEL, ZCL_DATA_TYPE_UINT8,
+               ATTR_WRITABLE, g_click_3_level);
     if (network_indicator.has_dedicated_led) {
-        SETUP_ATTR(14, ZCL_ATTR_BASIC_STATUS_LED_STATE, ZCL_DATA_TYPE_BOOLEAN,
+        SETUP_ATTR(15, ZCL_ATTR_BASIC_STATUS_LED_STATE, ZCL_DATA_TYPE_BOOLEAN,
                    ATTR_WRITABLE, network_indicator.manual_state_when_connected);
     }
 
     endpoint->clusters[endpoint->cluster_count].cluster_id      = ZCL_CLUSTER_BASIC;
     endpoint->clusters[endpoint->cluster_count].attribute_count =
-        network_indicator.has_dedicated_led ? 15 : 14;
+        network_indicator.has_dedicated_led ? 16 : 15;
     endpoint->clusters[endpoint->cluster_count].attributes = cluster->attr_infos;
     endpoint->clusters[endpoint->cluster_count].is_server  = 1;
     endpoint->cluster_count++;

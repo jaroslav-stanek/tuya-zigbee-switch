@@ -7,11 +7,14 @@ from tests.zcl_consts import (
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_LEVEL_MOVE_RATE,
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_LONG_PRESS_DUR,
     ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_RELAY_INDEX,
+    ZCL_ATTR_BASIC_CLICK_3_LEVEL,
+    ZCL_CLUSTER_BASIC,
     ZCL_CLUSTER_LEVEL_CONTROL,
     ZCL_CLUSTER_MULTISTATE_INPUT_BASIC,
     ZCL_CLUSTER_ON_OFF,
     ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG,
     ZCL_CMD_LEVEL_MOVE,
+    ZCL_CMD_LEVEL_MOVE_TO_LEVEL_WITH_ON_OFF,
     ZCL_CMD_LEVEL_STOP,
     ZCL_CMD_ONOFF_OFF,
     ZCL_CMD_ONOFF_ON,
@@ -748,3 +751,57 @@ def test_momentary_long_press_is_not_a_click(
     before = _multistate_changes(momentary_device, ep)
     momentary_device.step_time(600)
     assert _multistate_changes(momentary_device, ep) == before
+
+
+def _click3_cmds(device: Device, ep: int, pin: str) -> list[tuple[int, bytes]]:
+    device.zcl_switch_binding_mode_set(ep, ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT)
+    device.zcl_switch_actions_set(
+        ep, ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE
+    )
+    device.clear_events()
+    for _ in range(3):
+        device.click_button(pin)
+        device.step_time(50)
+    device.step_time(600)
+    return [
+        (c.cmd, c.data)
+        for c in device.zcl_list_cmds()
+        if c.cmd
+        in (
+            ZCL_CMD_ONOFF_TOGGLE,
+            ZCL_CMD_ONOFF_OFF,
+            ZCL_CMD_LEVEL_MOVE_TO_LEVEL_WITH_ON_OFF,
+        )
+    ]
+
+
+def test_momentary_triple_click_moves_to_decent_level(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    cmds = _click3_cmds(
+        momentary_device,
+        relay_button_pair.switch_endpoint,
+        relay_button_pair.button_pin,
+    )
+    assert [c for c, _ in cmds] == [
+        ZCL_CMD_ONOFF_TOGGLE,
+        ZCL_CMD_ONOFF_OFF,
+        ZCL_CMD_LEVEL_MOVE_TO_LEVEL_WITH_ON_OFF,
+    ]
+    assert cmds[2][1][0] == 254  # default level
+
+
+def test_momentary_triple_click_level_zero_means_off(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    momentary_device.write_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_CLICK_3_LEVEL, "0")
+    cmds = _click3_cmds(
+        momentary_device,
+        relay_button_pair.switch_endpoint,
+        relay_button_pair.button_pin,
+    )
+    assert [c for c, _ in cmds] == [
+        ZCL_CMD_ONOFF_TOGGLE,
+        ZCL_CMD_ONOFF_OFF,
+        ZCL_CMD_ONOFF_OFF,
+    ]

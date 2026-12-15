@@ -12,6 +12,7 @@ from tests.zcl_consts import (
     ZCL_ATTR_BASIC_HW_VER,
     ZCL_ATTR_BASIC_MFR_NAME,
     ZCL_ATTR_BASIC_MODEL_ID,
+    ZCL_ATTR_BASIC_CLICK_3_LEVEL,
     ZCL_ATTR_BASIC_CLICK_WINDOW_MS,
     ZCL_ATTR_BASIC_MULTI_PRESS_RESET_COUNT,
     ZCL_ATTR_BASIC_POWER_SOURCE,
@@ -205,4 +206,21 @@ def test_click_window_preserved_via_nvm() -> None:
         assert (
             device.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_CLICK_WINDOW_MS)
             == "400"
+        )
+
+
+def test_click_3_level_default_and_nvm() -> None:
+    with StubProc(device_config="A;B;SA0u;RB0;") as proc:
+        device = Device(proc)
+        assert (
+            device.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_CLICK_3_LEVEL)
+            == "254"
+        )
+        device.write_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_CLICK_3_LEVEL, "200")
+
+    with StubProc(device_config="A;B;SA0u;RB0;") as proc:
+        device = Device(proc)
+        assert (
+            device.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_CLICK_3_LEVEL)
+            == "200"
         )

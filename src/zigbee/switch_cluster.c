@@ -436,14 +436,22 @@ static void switch_cluster_click_cancel(zigbee_switch_cluster *cluster) {
 
 // Binding action of a momentary press. The second and later press of a click
 // sequence sends an explicit Off instead of the toggle, so that all targets
-// end up the same whatever their state was.
+// end up the same whatever their state was. The 3rd and later press switches
+// the targets on at click_3_level instead (a decent light, 0 = Off).
 static void switch_cluster_binding_action_click(zigbee_switch_cluster *cluster) {
     if (cluster->click_cnt >= 2 &&
         cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE) {
         if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
             return;
         }
-        hal_zigbee_cmd c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
+        hal_zigbee_cmd c;
+        if (cluster->click_cnt >= 3 && g_click_3_level != 0) {
+            // 3rd press and later: lamps on at a decent level, no HA needed
+            c = build_level_move_to_level_onoff_cmd(cluster->endpoint,
+                                                    g_click_3_level);
+        } else {
+            c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
+        }
         hal_zigbee_send_cmd_to_bindings(&c);
         return;
     }
