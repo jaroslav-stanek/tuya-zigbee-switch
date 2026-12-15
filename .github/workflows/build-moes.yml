@@ -1,9 +1,9 @@
-name: Build Moes 6-button (stage D)
+name: Build Moes 6-button (release)
 
 on:
   workflow_dispatch:
   push:
-    branches: [moes-6btn-led]
+    branches: [moes-6btn-release]
 
 jobs:
   build:
@@ -32,12 +32,19 @@ jobs:
           mkdir -p out
           board=SWITCH_MOES_SCENE_TS0726_6BTN
           BOARD=$board DEVICE_TYPE=router make board/build
-          src=$(ls bin/router/$board/*-forced.zigbee)
-          cp "$src" out/moes_6BTN_D_forced.zigbee
+          d=bin/router/$board
+          norm=$(ls $d/*.zigbee | grep -v -e '-forced' -e 'from_tuya')
+          cp "$norm" out/moes_6BTN_release.zigbee
+          cp "$(ls $d/*-from_tuya.zigbee)" out/moes_6BTN_from_tuya.zigbee
+          cp "$(ls $d/*-forced.zigbee)" out/moes_6BTN_forced.zigbee
           (cd out && python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
-             moes_6BTN_D_forced.zigbee index_6BTN_D_forced.json --board $board --base-url ota-moes)
+             moes_6BTN_release.zigbee index_6BTN_release.json --board $board --base-url ota-moes
+           python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
+             moes_6BTN_from_tuya.zigbee index_6BTN_release.json --board $board --base-url ota-moes
+           python3 ../helper_scripts/make_z2m_ota_index.py --db_file ../device_db.yaml \
+             moes_6BTN_forced.zigbee index_6BTN_forced_rel.json --board $board --base-url ota-moes)
           cp zigbee2mqtt/converters/switch_custom.js out/
-          cp bin/router/$board/*.bin out/moes_6BTN_D_wired.bin
+          cp bin/router/$board/*.bin out/moes_6BTN_release_wired.bin
       - uses: actions/upload-artifact@v4
         with:
           name: moes-firmware
