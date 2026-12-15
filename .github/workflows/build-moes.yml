@@ -52,14 +52,11 @@ jobs:
         with:
           name: moes-firmware
           path: out/
-      - name: Publish the build files to a branch (downloadable without login)
+      - name: Publish the build files as a release (downloadable without login)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cp -r out /tmp/out
-          git config user.name github-actions
-          git config user.email github-actions@users.noreply.github.com
-          git checkout -q --orphan pub
-          git rm -rq --cached . ; git clean -fdxq
-          cp -r /tmp/out/. .
-          git add -A
-          git commit -q -m "build outputs of $GITHUB_SHA"
-          git push -f origin "pub:refs/heads/build-out-$GITHUB_REF_NAME"
+          v=$(cat VERSION)
+          gh release delete "moes-6btn-$v" --cleanup-tag -y || true
+          gh release create "moes-6btn-$v" out/* --target "$GITHUB_SHA" \
+            --title "Moes 6-button $v" --notes "Build of $GITHUB_SHA" --prerelease
