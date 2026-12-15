@@ -368,6 +368,27 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
     }
 }
 
+// End of a click sequence with 2 or more presses: 2 clicks = explicit Off,
+// 3 or more = the targets on at click_3_level (a decent light, 0 = Off). Only
+// for toggle_simple buttons whose bound command is not tied to a long press.
+static void switch_cluster_click_command(zigbee_switch_cluster *cluster,
+                                         uint8_t count) {
+    if (count < 2 ||
+        cluster->action != ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE ||
+        cluster->binded_mode == ZCL_ONOFF_CONFIGURATION_BINDED_MODE_LONG ||
+        hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
+        return;
+    }
+    hal_zigbee_cmd c;
+    if (count >= 3 && g_click_3_level != 0) {
+        c = build_level_move_to_level_onoff_cmd(cluster->endpoint,
+                                                g_click_3_level);
+    } else {
+        c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
+    }
+    hal_zigbee_send_cmd_to_bindings(&c);
+}
+
 // End of a click sequence: report how many presses it had (click_1, click_2,
 // ...), then start counting afresh.
 void switch_cluster_click_report(zigbee_switch_cluster *cluster) {
@@ -386,6 +407,8 @@ void switch_cluster_click_report(zigbee_switch_cluster *cluster) {
     if (cluster->click_cnt == 0) {
         return;
     }
+    // The count is final now: send the multi-click command, then report it
+    switch_cluster_click_command(cluster, cluster->click_cnt);
     uint16_t value = MULTISTATE_CLICK_BASE + cluster->click_cnt;
     if (value > MULTISTATE_CLICK_MAX) {
         value = MULTISTATE_CLICK_MAX;
@@ -434,25 +457,13 @@ static void switch_cluster_click_cancel(zigbee_switch_cluster *cluster) {
     cluster->click_cnt     = 0;
 }
 
-// Binding action of a momentary press. The second and later press of a click
-// sequence sends an explicit Off instead of the toggle, so that all targets
-// end up the same whatever their state was. The 3rd and later press switches
-// the targets on at click_3_level instead (a decent light, 0 = Off).
+// Binding action of a momentary press. Only the first press of a click
+// sequence acts at once (the toggle). The 2nd and later press send nothing:
+// what a multi-click means is decided when the sequence ends and its count is
+// known (see switch_cluster_click_command).
 static void switch_cluster_binding_action_click(zigbee_switch_cluster *cluster) {
     if (cluster->click_cnt >= 2 &&
         cluster->action == ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE) {
-        if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
-            return;
-        }
-        hal_zigbee_cmd c;
-        if (cluster->click_cnt >= 3 && g_click_3_level != 0) {
-            // 3rd press and later: lamps on at a decent level, no HA needed
-            c = build_level_move_to_level_onoff_cmd(cluster->endpoint,
-                                                    g_click_3_level);
-        } else {
-            c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
-        }
-        hal_zigbee_send_cmd_to_bindings(&c);
         return;
     }
     switch_cluster_binding_action_on(cluster);

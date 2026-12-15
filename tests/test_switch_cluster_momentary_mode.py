@@ -783,12 +783,12 @@ def test_momentary_triple_click_moves_to_decent_level(
         relay_button_pair.switch_endpoint,
         relay_button_pair.button_pin,
     )
+    # only the toggle at press time; the bright command after the window
     assert [c for c, _ in cmds] == [
         ZCL_CMD_ONOFF_TOGGLE,
-        ZCL_CMD_ONOFF_OFF,
         ZCL_CMD_LEVEL_MOVE_TO_LEVEL_WITH_ON_OFF,
     ]
-    assert cmds[2][1][0] == 254  # default level
+    assert cmds[1][1][0] == 254  # default level
 
 
 def test_momentary_triple_click_level_zero_means_off(
@@ -800,8 +800,26 @@ def test_momentary_triple_click_level_zero_means_off(
         relay_button_pair.switch_endpoint,
         relay_button_pair.button_pin,
     )
-    assert [c for c, _ in cmds] == [
-        ZCL_CMD_ONOFF_TOGGLE,
-        ZCL_CMD_ONOFF_OFF,
-        ZCL_CMD_ONOFF_OFF,
-    ]
+    assert [c for c, _ in cmds] == [ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF]
+
+
+def test_momentary_multi_click_sends_nothing_before_the_count_is_known(
+    momentary_device: Device, relay_button_pair: RelayButtonPair
+):
+    ep = relay_button_pair.switch_endpoint
+    momentary_device.zcl_switch_binding_mode_set(
+        ep, ZCL_ONOFF_CONFIGURATION_BINDED_MODE_SHORT
+    )
+    momentary_device.zcl_switch_actions_set(
+        ep, ZCL_ONOFF_CONFIGURATION_SWITCH_ACTION_TOGGLE_SIMPLE
+    )
+    momentary_device.clear_events()
+    momentary_device.click_button(relay_button_pair.button_pin)
+    momentary_device.step_time(50)
+    momentary_device.click_button(relay_button_pair.button_pin)
+    # inside the window: only the toggle of press 1 has been sent
+    cmds = [c for c in _cmds(momentary_device) if c in (ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF)]
+    assert cmds == [ZCL_CMD_ONOFF_TOGGLE]
+    momentary_device.step_time(600)
+    cmds = [c for c in _cmds(momentary_device) if c in (ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF)]
+    assert cmds == [ZCL_CMD_ONOFF_TOGGLE, ZCL_CMD_ONOFF_OFF]
