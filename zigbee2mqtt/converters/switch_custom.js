@@ -111,7 +111,7 @@ const romasku = {
             lookup: { released: 0, press: 1, long_press: 2, position_on: 3, position_off: 4, click_1: 5, click_2: 6, click_3: 7, click_4: 8 },
             cluster: "genMultistateInput",
             attribute: "presentValue",
-            description: "Action of the switch: 'released' or 'press' or 'long_press'; after a click sequence ends 'click_1', 'click_2', 'click_3' or 'click_4' (four or more presses within the click window)",
+            description: "Action of the switch: 'released' or 'press' or 'long_press'; after a click sequence 'click_1'..'click_4'",
             entityCategory: "diagnostic",
         }),
     relayMaxOn: (name, endpointName) =>
@@ -203,6 +203,29 @@ const romasku = {
             description: "Number of consecutive presses to trigger factory reset (0 = disabled)",
             valueMin: 0,
             valueMax: 255,
+            entityCategory: "config",
+        }),
+    clickWindow: (name, endpointName) =>
+        numeric({
+            name,
+            endpointNames: [endpointName],
+            cluster: "genBasic",
+            attribute: { ID: 0xff03, type: 0x21 }, // uint16
+            description: "Click window in ms: presses closer than this form a click sequence (2nd press sends Off, click_N is reported); 0 = off",
+            valueMin: 0,
+            valueMax: 2000,
+            unit: "ms",
+            entityCategory: "config",
+        }),
+    click3Level: (name, endpointName) =>
+        numeric({
+            name,
+            endpointNames: [endpointName],
+            cluster: "genBasic",
+            attribute: { ID: 0xff04, type: 0x20 }, // uint8
+            description: "Level (1-254) the bound lamps move to on the 3rd press of a click sequence (triple click, 'decent light'); 0 = send Off instead",
+            valueMin: 0,
+            valueMax: 254,
             entityCategory: "config",
         }),
     deviceConfig: (name, endpointName) =>
@@ -15141,7 +15164,7 @@ const definitions = [
         description: "Custom switch (https://github.com/romasku/tuya-zigbee-switch)",
         extend: [
             deviceEndpoints({ endpoints: {"switch_0": 1, "switch_1": 2, "switch_2": 3, "switch_3": 4, "switch_4": 5, "relay_left": 6, "relay_middle": 7, "relay_right": 8, } }),
-            romasku.deviceConfig("device_config", "switch_0"),
+            // device_config not exposed: the 80-char string is too long to read in one frame
             romasku.multiPressResetCount("multi_press_reset_count", "switch_0"),
             onOff({ endpointNames: ["relay_left", "relay_middle", "relay_right"] }),
             romasku.pressAction("switch_0_press_action", "switch_0"),
@@ -15306,6 +15329,8 @@ const definitions = [
         extend: [
             deviceEndpoints({ endpoints: {"switch_0": 1, "switch_1": 2, "switch_2": 3, "switch_3": 4, "switch_4": 5, "switch_5": 6, "relay_left": 7, "relay_middle": 8, "relay_right": 9, } }),
             romasku.multiPressResetCount("multi_press_reset_count", "switch_0"),
+            romasku.clickWindow("click_window", "switch_0"),
+            romasku.click3Level("click_3_level", "switch_0"),
             onOff({ endpointNames: ["relay_left", "relay_middle", "relay_right"] }),
             romasku.pressAction("switch_0_press_action", "switch_0"),
             romasku.switchMode("switch_0_mode", "switch_0"),
