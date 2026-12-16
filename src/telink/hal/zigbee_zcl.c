@@ -241,6 +241,8 @@ void hal_zigbee_notify_attribute_changed(uint8_t endpoint, uint16_t cluster_id,
     report_handler(); // Trigger reporting if needed
 }
 
+#define LOCAL_INVALID_GRP_ADDR 0xffff // the SDK's APS_INVALID_GRP_ADDR is private to aps_group.c
+
 uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
                                          uint16_t cluster_id, uint8_t *eps,
                                          uint8_t max) {
@@ -255,7 +257,7 @@ uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
         for (uint8_t g = 0; g < APS_GROUP_TABLE_SIZE; g++) {
             const aps_group_tbl_ent_t *ge = &aps_group_tbl[g];
             if (ge->group_addr != be->groupAddr ||
-                ge->group_addr == APS_INVALID_GRP_ADDR) {
+                ge->group_addr == LOCAL_INVALID_GRP_ADDR) {
                 continue;
             }
             for (uint8_t e = 0; e < ge->n_endpoints && e < APS_EP_NUM_IN_GROUP_TBL;
