@@ -35,5 +35,7 @@
 #define NV_ITEM_POLL_CONTROL_CONFIG        34
 #define NV_ITEM_CLICK_WINDOW               35
 #define NV_ITEM_CLICK_3_LEVEL              36
+// per relay, separate item so the old relay config item keeps its size: max on time in seconds
+#define NV_ITEM_RELAY_MAX_ON(relay_idx)    (50 + (relay_idx))
 
 #endif /* DEVICE_CONFIG_NVM_ITEMS_H_ */

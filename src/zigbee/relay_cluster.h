@@ -5,6 +5,7 @@
 #include "base_components/relay.h"
 #include <stdint.h>
 
+#include "hal/tasks.h"
 #include "hal/zigbee.h"
 
 typedef struct {
@@ -12,10 +13,16 @@ typedef struct {
     uint8_t              endpoint;
     uint8_t              startup_mode;
     uint8_t              indicator_led_mode;
-    hal_zigbee_attribute attr_infos[4];
+    hal_zigbee_attribute attr_infos[5];
     relay_t *            relay;
     led_t *              indicator_led;
     uint8_t              indicator_state;
+    // Maximum on time (0xff03, seconds, 0 = unlimited): counted from every off->on change, switches the relay off
+    // whatever the source of the on (button, group command, HA) - a safety ceiling that works with HA and the coordinator down.
+    uint16_t             max_on_seconds;
+    uint8_t              was_on;
+    hal_task_t           max_task;   // ceiling, armed only on an off->on change, never extended
+    hal_task_t           timed_task; // OnWithTimedOff (0x42), restarted by every such command
 } zigbee_relay_cluster;
 
 void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,

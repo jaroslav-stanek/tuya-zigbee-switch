@@ -4,6 +4,7 @@
 #include "device_config/nvm_items.h"
 #include "hal/nvm.h"
 #include "hal/printf_selector.h"
+#include "hal/tasks.h"
 
 hal_zigbee_cmd_result_t relay_cluster_callback(zigbee_relay_cluster *cluster,
                                                uint8_t command_id,
@@ -33,6 +34,10 @@ void relay_cluster_on_write_attr(zigbee_relay_cluster *cluster,
 void relay_cluster_store_attrs_to_nv(zigbee_relay_cluster *cluster);
 void relay_cluster_load_attrs_from_nv(zigbee_relay_cluster *cluster);
 void relay_cluster_handle_startup_mode(zigbee_relay_cluster *cluster);
+static void relay_cluster_timeout(zigbee_relay_cluster *cluster);
+static void relay_cluster_store_max_on(zigbee_relay_cluster *cluster);
+static void relay_cluster_load_max_on(zigbee_relay_cluster *cluster);
+static void relay_cluster_arm_max(zigbee_relay_cluster *cluster);
 
 void sync_indicator_led(zigbee_relay_cluster *cluster);
 
@@ -57,6 +62,14 @@ void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
     relay_cluster_by_endpoint[endpoint->endpoint] = cluster;
     cluster->endpoint = endpoint->endpoint;
     relay_cluster_load_attrs_from_nv(cluster);
+    relay_cluster_load_max_on(cluster);
+    cluster->was_on           = 0;
+    cluster->max_task.handler = (task_handler_t)relay_cluster_timeout;
+    cluster->max_task.arg     = cluster;
+    hal_tasks_init(&cluster->max_task);
+    cluster->timed_task.handler = (task_handler_t)relay_cluster_timeout;
+    cluster->timed_task.arg     = cluster;
+    hal_tasks_init(&cluster->timed_task);
 
     cluster->relay->callback_param = cluster;
     cluster->relay->on_change      = (relay_callback_t)relay_cluster_on_relay_change;
@@ -74,10 +87,12 @@ void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
         SETUP_ATTR(3, ZCL_ATTR_ONOFF_INDICATOR_STATE, ZCL_DATA_TYPE_BOOLEAN,
                    ATTR_WRITABLE, cluster->indicator_state);
     }
+    SETUP_ATTR(cluster->indicator_led != NULL ? 4 : 2, ZCL_ATTR_ONOFF_MAX_ON_SECONDS,
+               ZCL_DATA_TYPE_UINT16, ATTR_WRITABLE, cluster->max_on_seconds);
 
     endpoint->clusters[endpoint->cluster_count].cluster_id      = ZCL_CLUSTER_ON_OFF;
     endpoint->clusters[endpoint->cluster_count].attribute_count =
-        cluster->indicator_led != NULL ? 4 : 2;
+        cluster->indicator_led != NULL ? 5 : 3;
     endpoint->clusters[endpoint->cluster_count].attributes   = cluster->attr_infos;
     endpoint->clusters[endpoint->cluster_count].is_server    = 1;
     endpoint->clusters[endpoint->cluster_count].cmd_callback =
@@ -120,6 +135,24 @@ hal_zigbee_cmd_result_t relay_cluster_callback(zigbee_relay_cluster *cluster,
     case ZCL_CMD_ONOFF_TOGGLE:
         relay_cluster_toggle(cluster);
         break;
+
+    case ZCL_CMD_ON_WITH_TIMED_OFF: {
+        // payload: control (u8, bit0 = accept only when on), on_time (u16, 1/10 s), off_wait (u16, ignored)
+        if (cmd_payload == NULL || cmd_payload_len < 3) {
+            return HAL_ZIGBEE_MALFORMED_COMMAND;
+        }
+        const uint8_t *p = (const uint8_t *)cmd_payload;
+        if ((p[0] & 0x01) && !cluster->relay->on) {
+            break;
+        }
+        uint16_t on_time = (uint16_t)(p[1] | (p[2] << 8));
+        relay_cluster_on(cluster);
+        hal_tasks_unschedule(&cluster->timed_task);
+        if (on_time != 0 && on_time != 0xffff) {
+            hal_tasks_schedule(&cluster->timed_task, (uint32_t)on_time * 100u);
+        }
+        break;
+    }
 
     default:
         printf("Unknown OnOff command: %d\r\n", command_id);
@@ -200,6 +233,13 @@ void relay_cluster_on_relay_change(zigbee_relay_cluster *cluster,
                                    uint8_t state) {
     hal_zigbee_notify_attribute_changed(cluster->endpoint, ZCL_CLUSTER_ON_OFF,
                                         ZCL_ATTR_ONOFF);
+    if (state && !cluster->was_on) {
+        relay_cluster_arm_max(cluster);           // ceiling only from an off -> on change
+    } else if (!state) {
+        hal_tasks_unschedule(&cluster->max_task);
+        hal_tasks_unschedule(&cluster->timed_task);
+    }
+    cluster->was_on = state ? 1 : 0;
     if (cluster->startup_mode == ZCL_START_UP_ONOFF_SET_ONOFF_TOGGLE ||
         cluster->startup_mode == ZCL_START_UP_ONOFF_SET_ONOFF_TO_PREVIOUS) {
         relay_cluster_store_attrs_to_nv(cluster);
@@ -208,6 +248,14 @@ void relay_cluster_on_relay_change(zigbee_relay_cluster *cluster,
 
 void relay_cluster_on_write_attr(zigbee_relay_cluster *cluster,
                                  uint16_t attribute_id) {
+    if (attribute_id == ZCL_ATTR_ONOFF_MAX_ON_SECONDS) {
+        relay_cluster_store_max_on(cluster);
+        hal_tasks_unschedule(&cluster->max_task);
+        if (cluster->relay->on) {
+            relay_cluster_arm_max(cluster);       // new ceiling counted from now
+        }
+        return;
+    }
     if (attribute_id == ZCL_ATTR_ONOFF_INDICATOR_STATE) {
         sync_indicator_led(cluster);
     }
@@ -291,4 +339,35 @@ void relay_cluster_handle_startup_mode(zigbee_relay_cluster *cluster) {
 
     // Restore indicator LED state
     sync_indicator_led(cluster);
+}
+
+// ---- maximum on time -------------------------------------------------------
+
+static void relay_cluster_timeout(zigbee_relay_cluster *cluster) {
+    printf("relay max/timed on elapsed, off\r\n");
+    relay_cluster_off(cluster);
+}
+
+static void relay_cluster_arm_max(zigbee_relay_cluster *cluster) {
+    hal_tasks_unschedule(&cluster->max_task);
+    if (cluster->max_on_seconds > 0) {
+        hal_tasks_schedule(&cluster->max_task,
+                           (uint32_t)cluster->max_on_seconds * 1000u);
+    }
+}
+
+static void relay_cluster_store_max_on(zigbee_relay_cluster *cluster) {
+    uint16_t v = cluster->max_on_seconds;
+    hal_nvm_write(NV_ITEM_RELAY_MAX_ON(cluster->relay_idx), sizeof(v),
+                  (uint8_t *)&v);
+}
+
+static void relay_cluster_load_max_on(zigbee_relay_cluster *cluster) {
+    uint16_t v = 0;
+    if (hal_nvm_read(NV_ITEM_RELAY_MAX_ON(cluster->relay_idx), sizeof(v),
+                     (uint8_t *)&v) == HAL_NVM_SUCCESS) {
+        cluster->max_on_seconds = v;
+    } else {
+        cluster->max_on_seconds = 0;
+    }
 }

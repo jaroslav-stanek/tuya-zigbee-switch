@@ -117,6 +117,18 @@ const romasku = {
             description: "Action of the switch: 'released' or 'press' or 'long_press'",
             entityCategory: "diagnostic",
         }),
+    relayMaxOn: (name, endpointName) =>
+        numeric({
+            name,
+            endpointName,
+            cluster: "genOnOff",
+            attribute: {ID: 0xff03, type: 0x21}, // uint16
+            description: "Maximum time the relay may stay on, in seconds (0 = unlimited). Counted from every off->on change, whatever switched it on; the switch itself turns the relay off, also when Home Assistant or the coordinator is down.",
+            valueMin: 0,
+            valueMax: 65535,
+            unit: "s",
+            entityCategory: "config",
+        }),
     relayIndicatorMode: (name, endpointName) =>
         enumLookup({
             name,
@@ -484,6 +496,9 @@ const definitions = [
             romasku.bindedMode("{{switchName}}_binded_mode", "{{switchName}}"),
             romasku.longPressDuration("{{switchName}}_long_press_duration", "{{switchName}}"),
             romasku.levelMoveRate("{{switchName}}_level_move_rate", "{{switchName}}"),
+            {% endfor %}
+            {% for relayName in device.relayNames %}
+            romasku.relayMaxOn("{{relayName}}_max_on_seconds", "{{relayName}}"),
             {% endfor %}
             {% for relayName in device.relayIndicatorNames %}
             romasku.relayIndicatorMode("{{relayName}}_indicator_mode", "{{relayName}}"),

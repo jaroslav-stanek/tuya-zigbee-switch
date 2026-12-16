@@ -65,6 +65,7 @@
 
 #define ZCL_ATTR_ONOFF_INDICATOR_MODE     0xff01
 #define ZCL_ATTR_ONOFF_INDICATOR_STATE    0xff02
+#define ZCL_ATTR_ONOFF_MAX_ON_SECONDS     0xff03
 
 // OnOff configuration cluster
 
