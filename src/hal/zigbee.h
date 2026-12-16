@@ -154,6 +154,17 @@ typedef enum {
 hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd);
 
 /**
+ * Endpoints of THIS device that are members of a group the given source
+ * endpoint is bound to (for the cluster). A groupcast sent through the binding
+ * table is not delivered back to the sender's own endpoints by the stack, so
+ * the application applies such commands to them itself.
+ * @return number of endpoints written to eps (at most max)
+ */
+uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
+                                         uint16_t cluster_id, uint8_t *eps,
+                                         uint8_t max);
+
+/**
  * Send attribute report to bound devices (notify of state changes)
  * @param endpoint Source endpoint
  * @param cluster_id Cluster containing the attribute

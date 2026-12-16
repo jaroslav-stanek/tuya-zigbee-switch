@@ -159,6 +159,28 @@ void hal_zigbee_notify_attribute_changed(uint8_t endpoint, uint16_t cluster_id,
            cluster_id, attribute_id);
 }
 
+static uint8_t stub_local_eps[8];
+static uint8_t stub_local_eps_cnt = 0;
+
+void stub_zigbee_set_local_group_endpoints(const uint8_t *eps, uint8_t cnt) {
+    stub_local_eps_cnt = cnt > 8 ? 8 : cnt;
+    for (uint8_t i = 0; i < stub_local_eps_cnt; i++) {
+        stub_local_eps[i] = eps[i];
+    }
+}
+
+uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
+                                         uint16_t cluster_id, uint8_t *eps,
+                                         uint8_t max) {
+    (void)src_endpoint;
+    (void)cluster_id;
+    uint8_t n = stub_local_eps_cnt < max ? stub_local_eps_cnt : max;
+    for (uint8_t i = 0; i < n; i++) {
+        eps[i] = stub_local_eps[i];
+    }
+    return n;
+}
+
 hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd) {
     if (!cmd)
         return HAL_ZIGBEE_ERR_BAD_ARG;

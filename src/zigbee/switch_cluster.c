@@ -215,6 +215,54 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     endpoint->cluster_count++;
 }
 
+// A groupcast through the binding table does not come back to the sender's own
+// endpoints. When the button is bound to a group that also holds relays of this
+// very switch, apply the On/Off-type command to those relays here, so the scene
+// button works without the coordinator or any other device.
+static void switch_cluster_apply_local(const hal_zigbee_cmd *c) {
+    int8_t target; // 1 on, 0 off, -1 toggle
+    if (c->cluster_id == ZCL_CLUSTER_ON_OFF) {
+        if (c->command_id == ZCL_CMD_ONOFF_ON) {
+            target = 1;
+        } else if (c->command_id == ZCL_CMD_ONOFF_OFF) {
+            target = 0;
+        } else if (c->command_id == ZCL_CMD_ONOFF_TOGGLE) {
+            target = -1;
+        } else {
+            return;
+        }
+    } else if (c->cluster_id == ZCL_CLUSTER_LEVEL_CONTROL &&
+               c->command_id == ZCL_CMD_LEVEL_MOVE_TO_LEVEL_WITH_ON_OFF &&
+               c->payload_len >= 1) {
+        target = c->payload[0] ? 1 : 0;
+    } else {
+        return;
+    }
+
+    uint8_t eps[8];
+    uint8_t n = hal_zigbee_local_group_endpoints(c->endpoint, c->cluster_id,
+                                                 eps, sizeof(eps));
+    for (uint8_t i = 0; i < n; i++) {
+        for (uint8_t r = 0; r < relay_clusters_cnt; r++) {
+            if (relay_clusters[r].endpoint != eps[i]) {
+                continue;
+            }
+            if (target == 1) {
+                relay_cluster_on(&relay_clusters[r]);
+            } else if (target == 0) {
+                relay_cluster_off(&relay_clusters[r]);
+            } else {
+                relay_cluster_toggle(&relay_clusters[r]);
+            }
+        }
+    }
+}
+
+static void switch_cluster_send_to_bindings(const hal_zigbee_cmd *c) {
+    switch_cluster_apply_local(c);
+    hal_zigbee_send_cmd_to_bindings(c);
+}
+
 // Perform the relay action for ON position (position 1 in ZCL docs)
 void switch_cluster_relay_action_on(zigbee_switch_cluster *cluster) {
     if (!switch_cluster_has_valid_relay(cluster))
@@ -318,7 +366,7 @@ void switch_cluster_binding_action_on(zigbee_switch_cluster *cluster) {
     }
 
     hal_zigbee_cmd c = build_onoff_cmd(cluster->endpoint, cmd_id);
-    hal_zigbee_send_cmd_to_bindings(&c);
+    switch_cluster_send_to_bindings(&c);
 }
 
 // Send OnOff command to binded device based on OFF position (position 2 in
@@ -365,7 +413,7 @@ void switch_cluster_binding_action_off(zigbee_switch_cluster *cluster) {
     }
 
     hal_zigbee_cmd c = build_onoff_cmd(cluster->endpoint, cmd_id);
-    hal_zigbee_send_cmd_to_bindings(&c);
+    switch_cluster_send_to_bindings(&c);
 }
 
 void switch_cluster_level_stop(zigbee_switch_cluster *cluster) {
@@ -374,7 +422,7 @@ void switch_cluster_level_stop(zigbee_switch_cluster *cluster) {
     }
 
     hal_zigbee_cmd c = build_level_stop_onoff_cmd(cluster->endpoint);
-    hal_zigbee_send_cmd_to_bindings(&c);
+    switch_cluster_send_to_bindings(&c);
 }
 
 void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
@@ -385,7 +433,7 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
     hal_zigbee_cmd c = build_level_move_onoff_cmd(cluster->endpoint,
                                                   cluster->level_move_direction,
                                                   cluster->level_move_rate);
-    hal_zigbee_send_cmd_to_bindings(&c);
+    switch_cluster_send_to_bindings(&c);
 
     if (cluster->level_move_direction == ZCL_LEVEL_MOVE_DOWN) {
         cluster->level_move_direction = ZCL_LEVEL_MOVE_UP;
@@ -414,7 +462,7 @@ static void switch_cluster_click_command(zigbee_switch_cluster *cluster,
         c = build_onoff_cmd(cluster->endpoint, ZCL_CMD_ONOFF_OFF);
         believed_on = 0;
     }
-    hal_zigbee_send_cmd_to_bindings(&c);
+    switch_cluster_send_to_bindings(&c);
     if (switch_cluster_uses_belief(cluster)) {
         switch_cluster_set_belief(cluster, believed_on);
     }

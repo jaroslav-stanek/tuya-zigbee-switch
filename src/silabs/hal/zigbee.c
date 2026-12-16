@@ -295,6 +295,16 @@ static void fill_cmd(const hal_zigbee_cmd *c) {
     }
 }
 
+uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
+                                         uint16_t cluster_id, uint8_t *eps,
+                                         uint8_t max) {
+    (void)src_endpoint;
+    (void)cluster_id;
+    (void)eps;
+    (void)max;
+    return 0; // not implemented for this platform
+}
+
 hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd) {
     if (!cmd)
         return HAL_ZIGBEE_ERR_BAD_ARG;

@@ -241,6 +241,41 @@ void hal_zigbee_notify_attribute_changed(uint8_t endpoint, uint16_t cluster_id,
     report_handler(); // Trigger reporting if needed
 }
 
+uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
+                                         uint16_t cluster_id, uint8_t *eps,
+                                         uint8_t max) {
+    uint8_t n = 0;
+    for (uint8_t b = 0; b < APS_BINDING_TABLE_SIZE; b++) {
+        const aps_binding_entry_t *be = &g_apsBindingTbl[b];
+        if (!be->used || be->srcEp != src_endpoint ||
+            be->clusterId != cluster_id ||
+            be->dstAddrMode != APS_SHORT_GROUPADDR_NOEP) {
+            continue;
+        }
+        for (uint8_t g = 0; g < APS_GROUP_TABLE_SIZE; g++) {
+            const aps_group_tbl_ent_t *ge = &aps_group_tbl[g];
+            if (ge->group_addr != be->groupAddr ||
+                ge->group_addr == APS_INVALID_GRP_ADDR) {
+                continue;
+            }
+            for (uint8_t e = 0; e < ge->n_endpoints && e < APS_EP_NUM_IN_GROUP_TBL;
+                 e++) {
+                uint8_t ep  = ge->endpoints[e];
+                uint8_t dup = 0;
+                for (uint8_t k = 0; k < n; k++) {
+                    if (eps[k] == ep) {
+                        dup = 1;
+                    }
+                }
+                if (!dup && n < max) {
+                    eps[n++] = ep;
+                }
+            }
+        }
+    }
+    return n;
+}
+
 hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd) {
     epInfo_t dstEpInfo;
 
