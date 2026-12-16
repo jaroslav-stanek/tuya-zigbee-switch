@@ -216,6 +216,13 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     endpoint->clusters[endpoint->cluster_count].attributes      = NULL;
     endpoint->clusters[endpoint->cluster_count].is_server       = 0;
     endpoint->cluster_count++;
+
+    // Output Scenes: lets the coordinator bind this button to genScenes (scene recall)
+    endpoint->clusters[endpoint->cluster_count].cluster_id      = ZCL_CLUSTER_SCENES;
+    endpoint->clusters[endpoint->cluster_count].attribute_count = 0;
+    endpoint->clusters[endpoint->cluster_count].attributes      = NULL;
+    endpoint->clusters[endpoint->cluster_count].is_server       = 0;
+    endpoint->cluster_count++;
 }
 
 // A groupcast through the binding table does not come back to the sender's own
