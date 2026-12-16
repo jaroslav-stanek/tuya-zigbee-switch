@@ -30,11 +30,12 @@ jobs:
           sed -i -E 's/(MAX_ACTIVE_EP_NUMBER[[:space:]]+)8/\19/' "$f"
           grep -E 'MAX_ACTIVE_EP_NUMBER[[:space:]]+9' "$f"
       - name: Build firmware and local OTA index
+        shell: bash
         run: |
           mkdir -p out
           v=$(cat VERSION)
           board=SWITCH_MOES_SCENE_TS0726_6BTN
-          BOARD=$board DEVICE_TYPE=router make board/build
+          (BOARD=$board DEVICE_TYPE=router make board/build 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0)
           d=bin/router/$board
           norm=$(ls $d/*.zigbee | grep -v -e '-forced' -e 'from_tuya')
           cp "$norm" out/moes_6BTN_${v}.zigbee
@@ -60,3 +61,13 @@ jobs:
           gh release delete "moes-6btn-$v" --cleanup-tag -y || true
           gh release create "moes-6btn-$v" out/* --target "$GITHUB_SHA" \
             --title "Moes 6-button $v" --notes "Build of $GITHUB_SHA" --prerelease
+      - name: Publish the build log when the build failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(cat VERSION)
+          gh release delete "buildlog-$v" --cleanup-tag -y || true
+          tail -n 400 build.log > build_tail.log
+          gh release create "buildlog-$v" build_tail.log --target "$GITHUB_SHA" \
+            --title "Build log $v" --notes "Failed build of $GITHUB_SHA" --prerelease
