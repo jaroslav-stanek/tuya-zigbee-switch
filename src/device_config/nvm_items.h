@@ -39,5 +39,7 @@
 #define NV_ITEM_RELAY_MAX_ON(relay_idx)    (50 + (relay_idx))
 // per switch (separate item, the old switch config keeps its size): Zigbee scene id sent instead of On (0 = plain On)
 #define NV_ITEM_SWITCH_SCENE_ID(switch_idx) (60 + (switch_idx))
+// per switch: bit mask of the own relays that are ON in the scene (0xff = all on, the default)
+#define NV_ITEM_SWITCH_SCENE_RELAYS(switch_idx) (70 + (switch_idx))
 
 #endif /* DEVICE_CONFIG_NVM_ITEMS_H_ */
