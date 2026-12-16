@@ -37,5 +37,7 @@
 #define NV_ITEM_CLICK_3_LEVEL              36
 // per relay, separate item so the old relay config item keeps its size: max on time in seconds
 #define NV_ITEM_RELAY_MAX_ON(relay_idx)    (50 + (relay_idx))
+// per switch (separate item, the old switch config keeps its size): Zigbee scene id sent instead of On (0 = plain On)
+#define NV_ITEM_SWITCH_SCENE_ID(switch_idx) (60 + (switch_idx))
 
 #endif /* DEVICE_CONFIG_NVM_ITEMS_H_ */

@@ -169,6 +169,16 @@ void stub_zigbee_set_local_group_endpoints(const uint8_t *eps, uint8_t cnt) {
     }
 }
 
+uint8_t stub_scene_recall_count;
+uint8_t stub_scene_recall_last_id;
+
+void hal_zigbee_send_scene_recall_to_bindings(uint8_t src_endpoint,
+                                              uint8_t scene_id) {
+    (void)src_endpoint;
+    stub_scene_recall_count++;
+    stub_scene_recall_last_id = scene_id;
+}
+
 uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
                                          uint16_t cluster_id, uint8_t *eps,
                                          uint8_t max) {

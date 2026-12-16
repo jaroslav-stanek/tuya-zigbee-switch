@@ -295,6 +295,12 @@ static void fill_cmd(const hal_zigbee_cmd *c) {
     }
 }
 
+void hal_zigbee_send_scene_recall_to_bindings(uint8_t src_endpoint,
+                                              uint8_t scene_id) {
+    (void)src_endpoint;
+    (void)scene_id; // not implemented for this platform
+}
+
 uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
                                          uint16_t cluster_id, uint8_t *eps,
                                          uint8_t max) {

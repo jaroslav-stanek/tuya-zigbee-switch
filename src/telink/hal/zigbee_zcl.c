@@ -243,6 +243,35 @@ void hal_zigbee_notify_attribute_changed(uint8_t endpoint, uint16_t cluster_id,
 
 #define LOCAL_INVALID_GRP_ADDR 0xffff // the SDK's APS_INVALID_GRP_ADDR is private to aps_group.c
 
+void hal_zigbee_send_scene_recall_to_bindings(uint8_t src_endpoint,
+                                              uint8_t scene_id) {
+    for (uint8_t b = 0; b < APS_BINDING_TABLE_SIZE; b++) {
+        const aps_binding_entry_t *be = &g_apsBindingTbl[b];
+        if (!be->used || be->srcEp != src_endpoint ||
+            be->clusterId != ZCL_CLUSTER_GEN_SCENES) {
+            continue;
+        }
+        epInfo_t dst;
+        TL_SETSTRUCTCONTENT(dst, 0);
+        dst.profileId = HA_PROFILE_ID;
+        uint16_t group = 0;
+        if (be->dstAddrMode == APS_SHORT_GROUPADDR_NOEP) {
+            dst.dstAddrMode      = APS_SHORT_GROUPADDR_NOEP;
+            dst.dstAddr.shortAddr = be->groupAddr;
+            group                = be->groupAddr;
+        } else {
+            dst.dstAddrMode = APS_LONG_DSTADDR_WITHEP;
+            memcpy(dst.dstAddr.extAddr, be->dstExtAddrInfo.extAddr, 8);
+            dst.dstEp = be->dstExtAddrInfo.dstEp;
+        }
+        // recall scene: group id (u16 LE), scene id (u8) - the plain 3-byte form every device accepts
+        u8 payload[3] = {(u8)(group & 0xff), (u8)(group >> 8), scene_id};
+        zcl_sendCmd(src_endpoint, &dst, ZCL_CLUSTER_GEN_SCENES,
+                    ZCL_CMD_SCENE_RECALL_SCENE, TRUE, ZCL_FRAME_CLIENT_SERVER_DIR,
+                    TRUE, 0, ZCL_SEQ_NUM, 3, payload);
+    }
+}
+
 uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
                                          uint16_t cluster_id, uint8_t *eps,
                                          uint8_t max) {

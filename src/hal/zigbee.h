@@ -160,6 +160,12 @@ hal_zigbee_status_t hal_zigbee_send_cmd_to_bindings(const hal_zigbee_cmd *cmd);
  * the application applies such commands to them itself.
  * @return number of endpoints written to eps (at most max)
  */
+/**
+ * Send a Scenes cluster "recall scene" (scene_id) from src_endpoint to every binding of the Scenes cluster
+ * (group bindings: the group id of the binding is put in the payload; unicast bindings: group 0).
+ */
+void hal_zigbee_send_scene_recall_to_bindings(uint8_t src_endpoint, uint8_t scene_id);
+
 uint8_t hal_zigbee_local_group_endpoints(uint8_t src_endpoint,
                                          uint16_t cluster_id, uint8_t *eps,
                                          uint8_t max);

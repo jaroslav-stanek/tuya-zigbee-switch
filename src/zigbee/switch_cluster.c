@@ -161,6 +161,9 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
         SETUP_ATTR(8, ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_INDICATOR_STATE,
                    ZCL_DATA_TYPE_BOOLEAN, ATTR_WRITABLE, cluster->indicator_state);
     }
+    SETUP_ATTR(cluster->indicator_led != NULL ? 9 : 8,
+               ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_SCENE_ID, ZCL_DATA_TYPE_UINT8,
+               ATTR_WRITABLE, cluster->scene_id);
     cluster->click_task.handler = (task_handler_t)switch_cluster_click_report;
     cluster->click_task.arg     = cluster;
     hal_tasks_init(&cluster->click_task);
@@ -169,7 +172,7 @@ void switch_cluster_add_to_endpoint(zigbee_switch_cluster *cluster,
     endpoint->clusters[endpoint->cluster_count].cluster_id =
         ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG;
     endpoint->clusters[endpoint->cluster_count].attribute_count =
-        cluster->indicator_led != NULL ? 9 : 8;
+        cluster->indicator_led != NULL ? 10 : 9;
     endpoint->clusters[endpoint->cluster_count].attributes      = cluster->attr_infos;
     endpoint->clusters[endpoint->cluster_count].is_server       = 1;
     endpoint->cluster_count++;
@@ -366,6 +369,13 @@ void switch_cluster_binding_action_on(zigbee_switch_cluster *cluster) {
     }
 
     hal_zigbee_cmd c = build_onoff_cmd(cluster->endpoint, cmd_id);
+    if (cmd_id == ZCL_CMD_ONOFF_ON && cluster->scene_id != 0) {
+        // On with a configured scene: our own relays of the group get On, every binding gets "recall scene"
+        switch_cluster_apply_local(&c);
+        hal_zigbee_send_scene_recall_to_bindings(cluster->endpoint,
+                                                 cluster->scene_id);
+        return;
+    }
     switch_cluster_send_to_bindings(&c);
 }
 
@@ -674,6 +684,11 @@ void switch_cluster_on_write_attr(zigbee_switch_cluster *cluster,
         sync_switch_indicator_led(cluster);
         return;
     }
+    if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_SCENE_ID) {
+        uint8_t v = cluster->scene_id;
+        hal_nvm_write(NV_ITEM_SWITCH_SCENE_ID(cluster->switch_idx), sizeof(v), &v);
+        return;
+    }
     if (attribute_id == ZCL_ATTR_ONOFF_CONFIGURATION_SWITCH_RELAY_INDEX) {
         if (relay_clusters_cnt == 0) {
             cluster->relay_index = 0;
@@ -709,6 +724,10 @@ void switch_cluster_store_attrs_to_nv(zigbee_switch_cluster *cluster) {
 }
 
 void switch_cluster_load_attrs_from_nv(zigbee_switch_cluster *cluster) {
+    uint8_t scene = 0;
+    cluster->scene_id =
+        hal_nvm_read(NV_ITEM_SWITCH_SCENE_ID(cluster->switch_idx), sizeof(scene),
+                     &scene) == HAL_NVM_SUCCESS ? scene : 0;
     hal_nvm_status_t st = hal_nvm_read(
         NV_ITEM_SWITCH_CLUSTER_DATA(cluster->switch_idx),
         sizeof(zigbee_switch_cluster_config), (uint8_t *)&nv_config_buffer);
