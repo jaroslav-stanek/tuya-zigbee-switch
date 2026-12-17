@@ -238,6 +238,13 @@ void telink_zigbee_hal_zcl_init(hal_zigbee_endpoint *endpoints,
         zcl_specClusterInfo_t *endpoint_first_cluster_ptr = cluster_info_ptr;
         for (hal_zigbee_cluster *cluster = endpoint->clusters;
              cluster < endpoint->clusters + endpoint->cluster_count; cluster++) {
+            // never write past the fixed tables (an overflow silently corrupted the endpoint descriptors in 2.1.0)
+            if (in_cluster_ptr >= in_clusters + MAX_IN_CLUSTERS ||
+                out_cluster_ptr >= out_clusters + MAX_OUT_CLUSTERS ||
+                cluster_info_ptr >= cluster_infos + MAX_IN_CLUSTERS + MAX_OUT_CLUSTERS ||
+                attr_table_ptr + cluster->attribute_count > attr_tables + MAX_ATTRS) {
+                continue;
+            }
             if (cluster->is_server) {
                 *in_cluster_ptr = cluster->cluster_id;
                 in_cluster_ptr++;
