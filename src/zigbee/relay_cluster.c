@@ -106,6 +106,24 @@ void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
     endpoint->clusters[endpoint->cluster_count].cmd_callback    =
         relay_cluster_level_callback_trampoline;
     endpoint->cluster_count++;
+
+    // Scenes server: store/recall of the on/off state is done by the Telink HAL (zigbee_zcl.c), table kept by the SDK
+    SETUP_ATTR_FOR_TABLE(cluster->scene_attr_infos, 0, 0x0000, ZCL_DATA_TYPE_UINT8,
+                         ATTR_READONLY, cluster->scene_count);
+    SETUP_ATTR_FOR_TABLE(cluster->scene_attr_infos, 1, 0x0001, ZCL_DATA_TYPE_UINT8,
+                         ATTR_READONLY, cluster->scene_current);
+    SETUP_ATTR_FOR_TABLE(cluster->scene_attr_infos, 2, 0x0002, ZCL_DATA_TYPE_UINT16,
+                         ATTR_READONLY, cluster->scene_group);
+    SETUP_ATTR_FOR_TABLE(cluster->scene_attr_infos, 3, 0x0003, ZCL_DATA_TYPE_BOOLEAN,
+                         ATTR_READONLY, cluster->scene_valid);
+    SETUP_ATTR_FOR_TABLE(cluster->scene_attr_infos, 4, 0x0004, ZCL_DATA_TYPE_UINT8,
+                         ATTR_READONLY, cluster->scene_name_support);
+    endpoint->clusters[endpoint->cluster_count].cluster_id      = ZCL_CLUSTER_SCENES;
+    endpoint->clusters[endpoint->cluster_count].attribute_count = 5;
+    endpoint->clusters[endpoint->cluster_count].attributes      = cluster->scene_attr_infos;
+    endpoint->clusters[endpoint->cluster_count].is_server       = 1;
+    endpoint->clusters[endpoint->cluster_count].cmd_callback    = NULL;
+    endpoint->cluster_count++;
 }
 
 hal_zigbee_cmd_result_t relay_cluster_callback_trampoline(uint8_t endpoint,

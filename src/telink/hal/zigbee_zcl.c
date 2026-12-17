@@ -63,6 +63,9 @@ static cluster_registerFunc_t get_register_func_by_cluster_id(u16 cluster_id) {
     if (cluster_id == ZCL_CLUSTER_GEN_POLL_CONTROL) {
         return zcl_pollCtrl_register;
     }
+    if (cluster_id == ZCL_CLUSTER_GEN_SCENES) {
+        return zcl_scene_register; // server side only, see telink_zigbee_hal_zcl_init
+    }
     return NULL;
 }
 
@@ -127,7 +130,51 @@ static status_t cmd_callback_poll_control(zclIncomingAddrInfo_t *pAddrInfo,
                         pInMsg->pData, pInMsg->dataLen);
 }
 
+// Scenes server of a relay endpoint: a scene holds the on/off state of the relay (extension field of cluster 0x0006).
+static status_t cmd_callback_scenes(zclIncomingAddrInfo_t *pAddrInfo, u8 cmdId,
+                                    void *cmdPayload) {
+    if (pAddrInfo->dirCluster != ZCL_FRAME_CLIENT_SERVER_DIR) {
+        return ZCL_STA_SUCCESS;
+    }
+    u8 ep = pAddrInfo->dstEp;
+    zcl_sceneEntry_t *scene = (zcl_sceneEntry_t *)cmdPayload;
+    hal_zigbee_cluster *onoff = hal_zigbee_find_cluster(
+        hal_endpoints, hal_endpoints_cnt, ep, ZCL_CLUSTER_GEN_ON_OFF);
+    if (onoff == NULL || scene == NULL) {
+        return ZCL_STA_SUCCESS;
+    }
+    if (cmdId == ZCL_CMD_SCENE_STORE_SCENE) {
+        u8 on = 0;
+        for (hal_zigbee_attribute *a = onoff->attributes;
+             a < onoff->attributes + onoff->attribute_count; a++) {
+            if (a->attribute_id == 0x0000 && a->value != NULL) {
+                on = *a->value ? 1 : 0;
+            }
+        }
+        scene->extField[0] = LO_UINT16(ZCL_CLUSTER_GEN_ON_OFF);
+        scene->extField[1] = HI_UINT16(ZCL_CLUSTER_GEN_ON_OFF);
+        scene->extField[2] = 1;
+        scene->extField[3] = on;
+        scene->extFieldLen = 4;
+    } else if (cmdId == ZCL_CMD_SCENE_RECALL_SCENE) {
+        u8 *p = scene->extField;
+        while (p + 3 <= scene->extField + scene->extFieldLen) {
+            u16 cl  = BUILD_U16(p[0], p[1]);
+            u8  len = p[2];
+            if (cl == ZCL_CLUSTER_GEN_ON_OFF && len >= 1 && onoff->cmd_callback) {
+                onoff->cmd_callback(ep, ZCL_CLUSTER_GEN_ON_OFF,
+                                    p[3] ? ZCL_CMD_ONOFF_ON : ZCL_CMD_ONOFF_OFF, NULL, 0);
+            }
+            p += 3 + len;
+        }
+    }
+    return ZCL_STA_SUCCESS;
+}
+
 static cluster_forAppCb_t get_cmd_callback_by_cluster_id(u16 cluster_id) {
+    if (cluster_id == ZCL_CLUSTER_GEN_SCENES) {
+        return cmd_callback_scenes;
+    }
     if (cluster_id == ZCL_CLUSTER_GEN_LEVEL_CONTROL) { // Level Control cluster
         return cmd_callback_level_control;
     }
@@ -211,6 +258,11 @@ void telink_zigbee_hal_zcl_init(hal_zigbee_endpoint *endpoints,
                 get_register_func_by_cluster_id(cluster->cluster_id);
             cluster_info_ptr->clusterAppCb =
                 get_cmd_callback_by_cluster_id(cluster->cluster_id);
+            if (!cluster->is_server && cluster->cluster_id == ZCL_CLUSTER_GEN_SCENES) {
+                // the buttons only SEND scene commands (output cluster): no scenes server there
+                cluster_info_ptr->clusterRegisterFunc = NULL;
+                cluster_info_ptr->clusterAppCb        = NULL;
+            }
             for (hal_zigbee_attribute *attr = cluster->attributes;
                  attr < cluster->attributes + cluster->attribute_count; attr++) {
                 attr_table_ptr->id     = attr->attribute_id;
